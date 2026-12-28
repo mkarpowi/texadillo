@@ -5,3 +5,6 @@
 /debian/files
 /debian/texink/
 /debian/*.substvars
+
+# what running the tests leaves behind
+__pycache__/

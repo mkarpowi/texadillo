@@ -1,3 +1,19 @@
+texink (0.11.0) noble; urgency=medium
+
+  * The page has a side panel: every file, the outline of the whole document,
+    what was open before, and a search for words in all files.
+  * New chapters and papers, renaming, and deleting that can be taken back;
+    the document's own \input and \include lines follow.
+  * Find on the page, the chapters before and after, and all of the LaTeX.
+  * A row of writing tools, with formulas, tables, figures and TikZ diagrams;
+    a mistake in one is named with its line.
+  * Colours: as the PDF, white, paper, night, or as the device; plain letters.
+  * Talk about the whole file, or about words marked meanwhile; or turn it off.
+  * If another program changed the file, the page asks which one to keep.
+  * A new formula no longer shows the picture of its neighbour for a moment.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Mon, 28 Dec 2026 22:03:11 +0100
+
 texink (0.10.1) noble; urgency=medium
 
   * Choose the voice that reads aloud, and the language you speak, in the
