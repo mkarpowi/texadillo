@@ -1,11 +1,11 @@
-"""What the tests stand on: texink with a made-up library and no terminal, and a real browser that is told what to do.
+"""What the tests stand on: Texadillo with a made-up library and no terminal, and a real browser that is told what to do.
 Nothing here touches the author's own settings, documents or browser."""
 import atexit, base64, importlib.machinery, importlib.util, json, os, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time, urllib.request
 
 sys.dont_write_bytecode = True
 signal.signal(signal.SIGTERM, lambda *a: sys.exit(1))  # cut off: what was started is still put away
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROGRAM = os.environ.get("TEXINK") or os.path.join(HERE, "..", "texink")
+PROGRAM = os.environ.get("TEXADILLO") or os.path.join(HERE, "..", "texadillo")
 
 
 class Screen:
@@ -43,24 +43,24 @@ class Screen:
 
 
 def program(work):
-    """texink itself, as a module, with a home of its own."""
+    """Texadillo itself, as a module, with a home of its own."""
     os.environ["XDG_CONFIG_HOME"], os.environ["XDG_STATE_HOME"] = work + "/config", work + "/state"
-    loader = importlib.machinery.SourceFileLoader("texink", os.path.realpath(PROGRAM))
-    t = importlib.util.module_from_spec(importlib.util.spec_from_loader("texink", loader))
+    loader = importlib.machinery.SourceFileLoader("texadillo", os.path.realpath(PROGRAM))
+    t = importlib.util.module_from_spec(importlib.util.spec_from_loader("texadillo", loader))
     loader.exec_module(t)
     t.HOME = work
     t.open_url = lambda url: ""  # never the author's own browser
     t.open_pdf = lambda pdf: ""
-    os.makedirs(work + "/config/texink", exist_ok=True)
-    os.makedirs(work + "/state/texink", exist_ok=True)
-    with open(work + "/config/texink/config", "w") as f:
-        f.write(f"[texink]\nlibrary = {work}/library\nhide = secret\n")
+    os.makedirs(work + "/config/texadillo", exist_ok=True)
+    os.makedirs(work + "/state/texadillo", exist_ok=True)
+    with open(work + "/config/texadillo/config", "w") as f:
+        f.write(f"[texadillo]\nlibrary = {work}/library\nhide = secret\n")
     return t
 
 
 class Stage:
     def __init__(self, files, first, before=None):
-        self.work = os.path.realpath(tempfile.mkdtemp(prefix="texink-test-"))
+        self.work = os.path.realpath(tempfile.mkdtemp(prefix="texadillo-test-"))
         atexit.register(shutil.rmtree, self.work, True)
         for name, text in files.items():
             p = os.path.join(self.work, "library", name)
@@ -128,7 +128,7 @@ class Browser:
     """Chrome, over its own debugging line."""
     def __init__(self, chrome, folder):
         self.p = subprocess.Popen([chrome, "--headless", "--no-sandbox", "--no-zygote", "--disable-gpu", "--in-process-gpu", "--disable-dev-shm-usage", "--disable-extensions", "--renderer-process-limit=1", "--no-first-run", "--window-size=1400,1200",
-                                   "--user-data-dir=" + folder, "--remote-debugging-port=0", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, start_new_session=True)  # no sandbox: there is none in proot, and only texink's own page is opened
+                                   "--user-data-dir=" + folder, "--remote-debugging-port=0", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, start_new_session=True)  # no sandbox: there is none in proot, and only texadillo's own page is opened
         atexit.register(self.close)
         for line in self.p.stderr:
             if "DevTools listening on" in line:

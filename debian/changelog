@@ -1,3 +1,12 @@
+texadillo (0.12.0) noble; urgency=medium
+
+  * A new name: texink is now Texadillo, and the command is texadillo. Another
+    LaTeX tool is called texink too.
+  * Settings, unsaved copies, deleted files and conversations come along when
+    it is first started.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Tue, 29 Dec 2026 18:04:38 +0100
+
 texink (0.11.0) noble; urgency=medium
 
   * The page has a side panel: every file, the outline of the whole document,

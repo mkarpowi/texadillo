@@ -3,7 +3,7 @@
 /debian/.debhelper/
 /debian/debhelper-build-stamp
 /debian/files
-/debian/texink/
+/debian/texadillo/
 /debian/*.substvars
 
 # what running the tests leaves behind

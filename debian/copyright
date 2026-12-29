@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: texink
-Source: https://github.com/mkarpowi/texink
+Upstream-Name: Texadillo
+Source: https://github.com/mkarpowi/texadillo
 
 Files: *
 Copyright: 2026 Michał Karpowicz

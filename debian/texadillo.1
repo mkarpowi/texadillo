@@ -1,20 +1,20 @@
-.TH TEXINK 1 "December 2026" "texink" "User Commands"
+.TH TEXADILLO 1 "December 2026" "texadillo" "User Commands"
 .SH NAME
-texink \- quiet LaTeX editor for the terminal, with a page to write on
+texadillo \- quiet LaTeX editor for the terminal, with a page to write on
 .SH SYNOPSIS
-.B texink
+.B texadillo
 .RI [ FILE ]
 .br
-.B texink write
+.B texadillo write
 .RI [ FILE ]
 .br
-.BR "texink pdf" | view
+.BR "texadillo pdf" | view
 .RI [ FILE ]
 .br
-.B texink new
+.B texadillo new
 .I TITLE
 .SH DESCRIPTION
-.B texink
+.B texadillo
 shows a LaTeX document as what LaTeX makes of it.
 The piece you move into turns into its code; the rest reads as text.
 Saving makes the PDF in the background with
@@ -67,7 +67,7 @@ quits.
 The page has a side panel with all files, their outline and a search in all of them, a row of writing tools, and settings for size, width and colours.
 .SH PRIVACY
 The page is served on 127.0.0.1 only, to the user who runs
-.BR texink ,
+.BR texadillo ,
 at an address that changes each time.
 .PP
 Talk needs
@@ -91,13 +91,13 @@ and
 .IR ~/.local/state .
 .SH FILES
 .TP
-.I ~/.config/texink/config
+.I ~/.config/texadillo/config
 What Ctrl+L has set.
 .TP
-.I ~/.local/state/texink
+.I ~/.local/state/texadillo
 Unsaved text, what LaTeX said, the page's pictures, and which conversation belongs to which document.
 .TP
-.I ~/.local/state/texink/removed
+.I ~/.local/state/texadillo/removed
 Files that were deleted on the page.
 .SH SEE ALSO
 .BR latexmk (1),

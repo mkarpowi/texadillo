@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""texink - a quiet LaTeX editor for the terminal. Works offline, without X11.
+"""Texadillo - a quiet LaTeX editor for the terminal. Works offline, without X11.
 
-  texink              go on where you stopped
-  texink FILE.tex     open a file (or a folder)
-  texink write [FILE] open it, and the page to write on, at once
-  texink pdf [FILE]   make the PDF, and say plainly what went wrong if it fails
-  texink view [FILE]  make the PDF and open it in the PDF viewer
-  texink new "Title"  start a new paper in the library folder
-  texink settings     choose the model to talk with, colours, folders
+  texadillo              go on where you stopped
+  texadillo FILE.tex     open a file (or a folder)
+  texadillo write [FILE] open it, and the page to write on, at once
+  texadillo pdf [FILE]   make the PDF, and say plainly what went wrong if it fails
+  texadillo view [FILE]  make the PDF and open it in the PDF viewer
+  texadillo new "Title"  start a new paper in the library folder
+  texadillo settings     choose the model to talk with, colours, folders
 
 In the editor
   ^S  save, and make the PDF in the background
@@ -55,14 +55,14 @@ import bisect, codecs, collections, configparser, difflib, fcntl, functools, glo
 import re, select, shutil, signal, subprocess, sys, termios, threading, time, tty, unicodedata, uuid
 
 HOME = os.path.expanduser("~")
-CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "texink", "config")
-STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texink")
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "texadillo", "config")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texadillo")
 TERMUX = "/data/data/com.termux/files/usr"
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 
 DEFAULTS = """\
-# All of this can be changed inside texink: press ^L.
-[texink]
+# All of this can be changed inside Texadillo: press ^L.
+[texadillo]
 # Widest line of text, in characters.
 width = 72
 # Where your book and papers live.
@@ -85,14 +85,22 @@ hide =
 """
 
 
+def section(text):
+    """The settings, as they may still be from when the program was called texink."""
+    return re.sub(r"(?m)^\[texink\]", "[texadillo]", text, count=1)
+
+
 class Config:
     def __init__(self):
         c = self.parser(DEFAULTS)
         try:
-            c.read(CONFIG, encoding="utf-8")
+            with open(CONFIG, encoding="utf-8") as f:
+                c.read_string(section(f.read()), CONFIG)
+        except FileNotFoundError:
+            pass
         except (configparser.Error, OSError, UnicodeDecodeError) as e:
-            print(f"texink: ignoring {CONFIG}: {e}", file=sys.stderr)
-        self.take(c["texink"])
+            print(f"texadillo: ignoring {CONFIG}: {e}", file=sys.stderr)
+        self.take(c["texadillo"])
 
     @staticmethod
     def parser(text):
@@ -125,10 +133,10 @@ class Config:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             try:
                 with open(path, encoding="utf-8") as f:
-                    text = written(f.read(), new)
+                    text = written(section(f.read()), new)
                 c = self.parser(DEFAULTS)
                 c.read_string(text)
-                sound = all(c["texink"][k].strip() == v for k, v in new.items())
+                sound = all(c["texadillo"][k].strip() == v for k, v in new.items())
             except FileNotFoundError:
                 sound = False
             except (configparser.Error, UnicodeDecodeError):
@@ -143,7 +151,7 @@ class Config:
             os.replace(path + "~", path)
         except OSError as e:
             return f"Not kept: {e.strerror}"
-        self.take(c["texink"])
+        self.take(c["texadillo"])
 
 
 MODEL = re.compile(r"[A-Za-z0-9][\w.:/@\[\]-]*")
@@ -1125,7 +1133,7 @@ class Buffer:
         return self.memo("title", lambda: doc_title(self.path, "\n".join(self.lines())))
 
     def write(self):
-        data, tmp = self.data(), self.path + ".texink~"
+        data, tmp = self.data(), self.path + ".texadillo~"
         try:
             with open(tmp, "wb") as f:
                 f.write(data)
@@ -1799,7 +1807,7 @@ class Press:
                     picture(job)
                 except Exception as e:
                     wrong.append(e)
-        pool = [threading.Thread(target=draw, daemon=True) for _ in range(3)]  # daemons: leaving texink does not wait for them
+        pool = [threading.Thread(target=draw, daemon=True) for _ in range(3)]  # daemons: leaving the program does not wait for them
         for t in pool:
             t.start()
         for t in pool:
@@ -2041,7 +2049,7 @@ def tongue(head):
 
 
 PAGE = r"""<!doctype html><html lang=%(lang)s data-theme=""><meta charset=utf-8><link rel=icon href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%%3E%%3Cpath fill='%%2316161a' d='M17 0H55A17 17 0 0 1 72 17V55A17 17 0 0 1 55 72H17A17 17 0 0 1 0 55V17A17 17 0 0 1 17 0Z'/%%3E%%3Cg transform='translate(-26.6 -24.3) scale(1.16)' fill='none' stroke-width='6.4'%%3E%%3Cpath stroke-linecap='round' stroke='%%23f8f4ea' d='M38 36L56 68'/%%3E%%3Cpath stroke-linecap='round' stroke='%%23ff6a45' d='M70 35V69'/%%3E%%3C/g%%3E%%3C/svg%%3E"><meta name=viewport content="width=device-width,interactive-widget=resizes-content">
-<meta name=color-scheme content="only light"><title>texink</title><style id=look>%(look)s</style><style>
+<meta name=color-scheme content="only light"><title>Texadillo</title><style id=look>%(look)s</style><style>
 :root{--s:21px;--w:23.2em;--l:1.5;--u:1;--a:#b5482a;--on:#fff;--line:rgba(128,110,80,.35);--tint:rgba(128,110,80,.13);--soft:color-mix(in srgb,var(--ink) 66%%,transparent);--side:color-mix(in srgb,var(--paper) 95%%,#7a5a20);--off:0px}
 html[data-theme=white]{--paper:#fff;--ink:#1a1a1a}html[data-theme=paper]{--paper:#fbf6ea;--ink:#1f1b16}
 html[data-theme=night]{--paper:#1a1917;--ink:#dcd5c7;--a:#ff8a66;--on:#1a1917;--side:#22201d;color-scheme:dark}
@@ -2124,7 +2132,7 @@ select{font:inherit;color:inherit;background:rgba(128,110,80,.13);border:0;borde
 .g{position:fixed;top:50%%;width:calc(36px*var(--u));height:calc(110px*var(--u));margin:calc(-55px*var(--u)) 0 0 calc(-18px*var(--u));touch-action:none;cursor:ew-resize}
 .g:before{content:"";position:absolute;left:calc(50%% - 2px*var(--u));top:28%%;width:calc(4px*var(--u));height:44%%;border-radius:2px;background:var(--ink);opacity:.16}
 .g:hover:before,.g.on:before{background:var(--a);opacity:.8}.small .g,.talking .g,.sheet .g{display:none}
-.off #p{opacity:.55}.off:after{content:"texink is closed";position:fixed;left:1em;top:.6em;font-style:italic}
+.off #p{opacity:.55}.off:after{content:"Texadillo is closed";position:fixed;left:1em;top:.6em;font-style:italic}
 </style><body><svg hidden><defs><symbol id="i-side" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.5v15"/></symbol><symbol id="i-find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol><symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7.5h8.5M17.5 7.5H20M4 16.5h2.5M11.5 16.5H20"/><circle cx="15" cy="7.5" r="2.5"/><circle cx="9" cy="16.5" r="2.5"/></symbol><symbol id="i-talk" viewBox="0 0 24 24"><path d="M4 5.5h16v11h-8.5L7 20v-3.5H4z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h5"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-.8 6 3.300 3.5h-11L9.800 10zM12 13.5V20"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol><symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 5v14M4.5 15.5L8 19l3.5-3.5M16 19V5M12.5 8.5L16 5l3.5 3.5"/></symbol></defs></svg><div id=main><div id=p></div><nav id=end></nav></div><div id=gl class=g></div><div id=gr class=g></div>
 <div id=fb hidden><input id=fi type=search placeholder=Find enterkeyhint=search autocapitalize=off aria-label="Find in this text"><span id=fn></span><button id=fu aria-label="The one before"><svg><use href="#i-up"/></svg></button><button id=fd aria-label="The next one"><svg><use href="#i-down"/></svg></button><button id=fx aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
 <div id=s><button id=bs aria-label="Files and outline"><svg><use href="#i-side"/></svg></button><span id=w></span>
@@ -2160,7 +2168,7 @@ function has(c){return D.body.classList.contains(c)}
 function still(ev){ev.preventDefault()} // a tap that leaves the keyboard and the mark where they are
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){var d;try{d=JSON.parse(x.responseText)}catch(e){return}f(d)};x.send()}
 
-// ---- how it looks: the colours of the PDF or others, its letters or plain ones, the panel. texink remembers it
+// ---- how it looks: the colours of the PDF or others, its letters or plain ones, the panel. The program remembers it
 var LK=typeof LOOK==='undefined'?{}:LOOK,DARK=W.matchMedia?W.matchMedia('(prefers-color-scheme:dark)'):null;
 function looks(k,v){LK[k]=v;send({'do':'look',look:LK})}
 function light(c){var m=/^#(..)(..)(..)$/.exec(c||'');return !!m&&parseInt(m[1],16)*2+parseInt(m[2],16)*5+parseInt(m[3],16)>1020}
@@ -2225,7 +2233,7 @@ function settle(){if(frame){W.cancelAnimationFrame(frame);frame=0;todo()}settled
 function settled(){mine[kind]={size:size,wide:wide};send({'do':'size',kind:kind,size:size,wide:wide})}
 function sizing(on){if(on===has('sizing'))return;if(on){stop();say('');if(has('panel'))panel(false);if(!has('alone'))models();mouths();colours()}flag('sizing',on);if(on)deeper();else shallower()}
 
-// ---- the other settings: whom to talk with, and how. texink keeps them; the lists come from claude and codex themselves
+// ---- the other settings: whom to talk with, and how. The program keeps them; the lists come from claude and codex themselves
 function models(){ // what is known at once, and then, after some seconds once a day, what they say now
  if(asked)return;asked=true;get('models/old',function(d){offer=d;lists();get('models',function(d){offer=d;lists()})});W.setTimeout(function(){asked=false},36e5)}
 function lists(){ // the same choice in the settings and beside the words
@@ -2249,17 +2257,17 @@ function refused(r,again){ // another program has written the file: which one is
  if(r.outside)say(r.why,[['Keep mine',take('mine')],['Take theirs',take('theirs')]],true);else say(r.why)}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 
-// ---- to texink, one message at a time, in order
+// ---- to the program, one message at a time, in order
 function pump(){
  var q,m,x;
  if(busy||!Q.length)return;
  q=Q.shift();m=typeof q[0]==='function'?q[0]():q[0];
  if(!m){pump();return}
  m.who=me;busy=true;x=new XMLHttpRequest();x.open('POST','do');
- x.onload=function(){var r;busy=false;if(dumb){dumb=false;say('')}try{r=JSON.parse(x.responseText)}catch(e){r={ok:false,why:'texink did not understand'}}
+ x.onload=function(){var r;busy=false;if(dumb){dumb=false;say('')}try{r=JSON.parse(x.responseText)}catch(e){r={ok:false,why:'Texadillo did not understand'}}
   if(r.again){Q.unshift([m,q[1]]);say(r.why);W.setTimeout(pump,700);return}
   if(q[1])q[1](r,m);else if(!r.ok)say(r.why);pump()};
- x.onerror=function(){busy=false;Q.unshift([m,q[1]]);say('texink does not answer; your text is kept here',null,true);dumb=true;W.setTimeout(pump,1500)};
+ x.onerror=function(){busy=false;Q.unshift([m,q[1]]);say('Texadillo does not answer; your text is kept here',null,true);dumb=true;W.setTimeout(pump,1500)};
  x.send(JSON.stringify(m))}
 var dumb=false;
 function send(m,f){Q.push([m,f]);pump()}
@@ -2845,7 +2853,7 @@ CLAUDE = ["claude", "-p", "--input-format", "stream-json", "--output-format", "s
 CODEX = ["codex", "app-server", "-c", 'web_search="disabled"'] + [x for f in (
     "shell_tool", "unified_exec", "apps", "plugins", "hooks", "browser_use", "browser_use_external", "in_app_browser", "computer_use",
     "image_generation", "view_image", "multi_agent", "goals", "memories") for x in ("-c", f"features.{f}=false")]
-HELLO = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "texink", "title": "texink", "version": VERSION}}}, {"method": "initialized", "params": {}}]
+HELLO = [{"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "texadillo", "title": "Texadillo", "version": VERSION}}}, {"method": "initialized", "params": {}}]
 
 
 @functools.lru_cache(2)
@@ -3104,7 +3112,7 @@ class Page:
                 page.reply(self, "application/json", json.dumps(page.do(json.loads(self.rfile.read(n)))).encode())
         try:
             self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 8417), Handler)
-        except OSError:  # another texink is open
+        except OSError:  # another one is open
             self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.daemon_threads = True
         self.url = f"http://127.0.0.1:{self.server.server_port}/{token}/"
@@ -3806,7 +3814,7 @@ class Page:
         return INPUT.sub(other, line[:n]) + line[n:]
 
     def remove(self, ed, m):
-        """The file goes to texink's own folder, and its name out of the document. It can be brought back."""
+        """The file goes to the program's own folder, and its name out of the document. It can be brought back."""
         path = self.known(ed, m.get("path"))
         if not path:
             return self.GONE
@@ -3935,9 +3943,11 @@ class Page:
             if self.leaving:  # it may still be writing down what was said
                 self.leaving.join(6)
             if not self.agent:
-                folder = os.path.join(STATE, "talk")
+                folder, old, was = os.path.join(STATE, "talk"), talks(who[0]).get(who[1]), noted("texink.json")
+                if old and old in was.get("ids", ()):  # begun under the old name
+                    folder = was["folder"]
                 os.makedirs(folder, exist_ok=True)
-                self.agent = Agent(who[1], folder, who[2], who[3], talks(who[0]).get(who[1]))
+                self.agent = Agent(who[1], folder, who[2], who[3], old)
                 self.agent.who = who
             return self.agent
         if what != "hush" and not self.cfg.talk:
@@ -4880,7 +4890,7 @@ def locate(arg, cfg):
         for p in (arg, arg + ".tex", arg + "tex"):
             if os.path.isfile(p):
                 return os.path.realpath(p)
-        sys.exit(f"texink: there is no file {arg}\n     (texink new \"Title\" starts a paper)")
+        sys.exit(f"texadillo: there is no file {arg}\n     (texadillo new \"Title\" starts a paper)")
     d = os.path.realpath(arg or ".")
     if last and (last.startswith(d + "/") or not arg and not glob.glob(glob.escape(d) + "/*.tex")):
         return last
@@ -4888,7 +4898,7 @@ def locate(arg, cfg):
     docs = documents(top) or (documents(cfg.library) if not arg else [])
     if docs:
         return entry(docs[0])
-    sys.exit("texink: no LaTeX documents here. Start one with: texink new \"Title\"")
+    sys.exit("texadillo: no LaTeX documents here. Start one with: texadillo new \"Title\"")
 
 
 PAPER = r"""\documentclass[11pt,a4paper]{article}
@@ -4952,7 +4962,7 @@ def new_paper(title, cfg):
 def command_pdf(path, show):
     root = find_root(path)
     if not root:
-        sys.exit(f"texink: no main file with \\documentclass found for {path}")
+        sys.exit(f"texadillo: no main file with \\documentclass found for {path}")
     print(f"Making {os.path.splitext(root)[0]}.pdf ...", flush=True)
     r = build(root)
     for f, l, text in r.errors[:10]:
@@ -4972,13 +4982,32 @@ def command_pdf(path, show):
     sys.exit(1 if r.errors else 0)
 
 
+def settle():
+    """Until 0.11 the program was called texink. What it kept comes along: settings, unsaved copies, deleted files, conversations."""
+    for new in (os.path.dirname(CONFIG), STATE):
+        old = os.path.join(os.path.dirname(new), "texink")
+        if not os.path.isdir(old) or os.path.lexists(new):
+            continue
+        try:
+            os.rename(old, new)
+        except OSError as e:
+            print(f"texadillo: {old} could not become {new}: {e.strerror}", file=sys.stderr)
+            continue
+        ids = [t["claude"] for t in noted("talks.json").values() if isinstance(t, dict) and t.get("claude")] if new == STATE else []
+        if ids:  # claude finds a conversation only from the folder in which it began
+            note("texink.json", {"folder": os.path.join(old, "talk"), "ids": ids})
+
+
 def main():
-    args, cfg, page = sys.argv[1:], Config(), False
+    args, page = sys.argv[1:], False
+    if args[:1] not in (["-h"], ["--help"], ["help"], ["--version"]):
+        settle()
+    cfg = Config()
     if args and args[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
         return
     if args and args[0] == "--version":
-        print("texink", VERSION)
+        print("texadillo", VERSION)
         return
     if not os.path.exists(CONFIG):
         try:
@@ -4998,19 +5027,19 @@ def main():
         command_pdf(locate(args[1] if len(args) > 1 else None, cfg), args[0] == "view")
     if args and args[0] == "new":
         if len(args) < 2:
-            sys.exit('texink: give it a title: texink new "My Paper"')
+            sys.exit('texadillo: give it a title: texadillo new "My Paper"')
         try:
             path = new_paper(" ".join(args[1:]), cfg)
         except OSError as e:
-            sys.exit(f"texink: {e}")
+            sys.exit(f"texadillo: {e}")
     elif args and args[0].startswith("-"):
-        sys.exit(f"texink: unknown option {args[0]}\n\n{__doc__.strip()}")
+        sys.exit(f"texadillo: unknown option {args[0]}\n\n{__doc__.strip()}")
     else:
         page = args[:1] == ["write"]
         args = args[1:] if page else args
         path = locate(args[0] if args else None, cfg)
     if not (os.isatty(0) and os.isatty(1)):
-        sys.exit("texink: the editor needs a terminal (texink pdf works without one)")
+        sys.exit("texadillo: the editor needs a terminal (texadillo pdf works without one)")
     try:
         with Terminal(cfg.mouse, cfg.theme) as term:
             ed = Editor(cfg, term)
@@ -5020,7 +5049,7 @@ def main():
     except EOFError:
         pass
     except OSError as e:
-        sys.exit(f"texink: {e}")
+        sys.exit(f"texadillo: {e}")
 
 
 if __name__ == "__main__":

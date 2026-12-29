@@ -52,7 +52,7 @@ r = s.do("go", path=s.path("boats/boats.tex"), doc=True)
 same("to another document", here(), "boats/boats.tex")
 r = s.do("go", path=s.path("lake/main.tex"), doc=True)
 same("and back to where that one was left", (here(), ed.buf.file_line()), ("lake/one.tex", 14))
-for bad in ("/etc/passwd", s.path("lake/none.tex"), s.path("../config/texink/config"), "", None):
+for bad in ("/etc/passwd", s.path("lake/none.tex"), s.path("../config/texadillo/config"), "", None):
     r = s.do("go", path=bad)
     ok(f"not to {bad}", not r["ok"] and here() == "lake/one.tex", r)
 outside = os.path.join(s.work, "elsewhere.tex")
@@ -145,8 +145,8 @@ r = s.do("remove", path=s.path("lake/notes.tex"))
 put("lake/notes.tex", "new ones")
 r2 = s.do("restore", undo=r["undo"])
 ok("it does not come back on top of another file", not r2["ok"] and s.read("lake/notes.tex") == "new ones", r2)
-ok("and is not lost", any("notes.tex" in f for f in os.listdir(s.work + "/state/texink/removed")))
-for bad in ("../../config/texink/config", "", "x"):
+ok("and is not lost", any("notes.tex" in f for f in os.listdir(s.work + "/state/texadillo/removed")))
+for bad in ("../../config/texadillo/config", "", "x"):
     ok(f"nothing else is brought back: {bad!r}", not s.do("restore", undo=bad)["ok"])
 s.do("go", path=s.path("lake/book.tex"))
 r = s.do("remove", path=s.path("lake/book.tex"))
@@ -244,14 +244,44 @@ s.wait(lambda: s.ed.page.message("x", set())["tikz"], 10, "for the page to know 
 
 # settings
 r = s.do("set", use="off")
-ok("Talk is turned off", r["ok"] and not ed.cfg.talk and "talk = off" in open(s.work + "/config/texink/config").read(), r)
+ok("Talk is turned off", r["ok"] and not ed.cfg.talk and "talk = off" in open(s.work + "/config/texadillo/config").read(), r)
 r = s.do("ask", passage="x", text="y", before="", after="", lo=0, n="1", id=1)
 ok("then nothing is asked", not r["ok"] and s.ed.page.agent is None, r)
 s.do("set", use="on")
+
+# conversations from when the program was called texink go on where they began, others in the program's own folder
+began = []
+
+
+class Listener:
+    def __init__(self, name, folder, model="", careful=False, old=None):
+        began.append([os.path.relpath(folder, s.work), old])
+        raise OSError("enough")
+
+
+programs, t.programs, t.Agent = t.programs, lambda: ["claude"], Listener
+t.note("texink.json", {"folder": s.work + "/state/texink/talk", "ids": ["one"]})
+for kept in ("one", "two", None):
+    t.talks(ed.page.doc(), claude=kept)
+    s.do("ask", passage="x", text="y", before="", after="", lo=0, n="1", id=1)
+    s.wait(lambda: len(began) and ed.page.talk.get("test", {}).get("done"), 5, "for the answer")
+    ed.page.talk.pop("test")
+same("each conversation has its folder", began, [["state/texink/talk", "one"], ["state/texadillo/talk", "two"], ["state/texadillo/talk", None]])
+t.programs = programs
+
+# settings that still have the old name in them
+cfg = s.work + "/config/texadillo/config"
+now = open(cfg).read()
+open(cfg, "w").write(now.replace("[texadillo]", "[texink]") + "width = 61\n")
+c = t.Config()
+same("they are read", [c.width, c.library], [61, s.work + "/library"])
+same("and changed", [c.put(width="62"), t.Config().width, open(cfg).read().count("[texadillo]"), "[texink]" in open(cfg).read(), os.path.exists(cfg + ".old")], [None, 62, 1, False, False])
+open(cfg, "w").write(now)
+
 r = s.do("set", library="/no/such/folder")
 ok("no library where there is no folder", not r["ok"] and ed.cfg.library == s.work + "/library", r)
 s.do("look", look={"theme": "night", "face": "<b>", "junk": 1})
-same("how the page looks is remembered, and nothing else", json.load(open(s.work + "/state/texink/page.json")), {"theme": "night"})
+same("how the page looks is remembered, and nothing else", json.load(open(s.work + "/state/texadillo/page.json")), {"theme": "night"})
 ok("the editor is well", s.thread.is_alive() and not s.fell, s.fell)
 s.close()
 print(f"files: {N[0]} ok, {N[1]} BAD")

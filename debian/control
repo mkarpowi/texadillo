@@ -1,16 +1,18 @@
-Source: texink
+Source: texadillo
 Section: editors
 Priority: optional
 Maintainer: Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13), python3:any
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Homepage: https://github.com/mkarpowi/texink
-Vcs-Browser: https://github.com/mkarpowi/texink
-Vcs-Git: https://github.com/mkarpowi/texink.git
+Homepage: https://github.com/mkarpowi/texadillo
+Vcs-Browser: https://github.com/mkarpowi/texadillo
+Vcs-Git: https://github.com/mkarpowi/texadillo.git
 
-Package: texink
+Package: texadillo
 Architecture: all
+Conflicts: texink
+Replaces: texink
 Depends: latexmk,
          poppler-utils,
          python3 (>= 3.9),
@@ -23,7 +25,7 @@ Recommends: lmodern,
             xdg-utils
 Suggests: texlive-science, texlive-xetex
 Description: quiet LaTeX editor for the terminal, with a page to write on
- texink shows a LaTeX document as what LaTeX makes of it: the preamble as a
+ Texadillo shows a LaTeX document as what LaTeX makes of it: the preamble as a
  summary, and formulas, tables, lists and references as readable text. Move
  into a piece and it turns into its code. Saving makes the PDF in the
  background.

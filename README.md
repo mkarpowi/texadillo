@@ -1,10 +1,10 @@
-<h1><picture><source media="(prefers-color-scheme: dark)" srcset="logo/texink-dark.svg"><img src="logo/texink.svg" alt="texink" width="300"></picture></h1>
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="logo/texadillo-dark.svg"><img src="logo/texadillo.svg" alt="Texadillo" width="420"></picture></h1>
 
 A quiet LaTeX editor for the terminal, made for writing on an Android phone or tablet in Termux, and packaged for Ubuntu. It is one Python file, using only the standard library, and it works offline and without X11.
 
 - **It reads as what LaTeX makes of it.** The preamble is a summary of the document, its packages and commands; formulas, tables, lists, captions and references read as text; a figure shows its file and caption. Move into a piece and it turns into its code; move out and it reads again. ^T switches the whole file to code and back. Comments, and any notes you name in the settings, are hidden and saved back exactly as they were.
 - **It makes the PDF for you.** ^S saves and runs `latexmk` in the background; ^E goes to the next error, ^P opens the PDF.
-- **You read and write on the page.** ^R, or `texink write`, opens the document in the browser: the text in the PDF's own fonts, with equations, tables and figures typeset by LaTeX with your document's own preamble. Tap a paragraph and write in it, in the same type; tap an equation or a figure and its code opens under the picture. The terminal follows, and either one can save and undo. A row of tools has emphasis, bold, headings, lists, formulas, tables, figures and TikZ diagrams; a formula or a diagram is drawn while you write it, and a mistake is named with its line. **LaTeX code** in Settings shows the whole file as it is, also what the page hides. **Settings** sets the size and the width of the text, with three places to start from:
+- **You read and write on the page.** ^R, or `texadillo write`, opens the document in the browser: the text in the PDF's own fonts, with equations, tables and figures typeset by LaTeX with your document's own preamble. Tap a paragraph and write in it, in the same type; tap an equation or a figure and its code opens under the picture. The terminal follows, and either one can save and undo. A row of tools has emphasis, bold, headings, lists, formulas, tables, figures and TikZ diagrams; a formula or a diagram is drawn while you write it, and a mistake is named with its line. **LaTeX code** in Settings shows the whole file as it is, also what the page hides. **Settings** sets the size and the width of the text, with three places to start from:
 
   | | in the hand | a tablet on its side, as a laptop | for |
   |---|---|---|---|
@@ -13,7 +13,7 @@ A quiet LaTeX editor for the terminal, made for writing on an Android phone or t
   | Page | 17 px, 70 characters | 21 px, 80 characters | judging the text as printed, seeing more at once |
 
   On a screen, reading was easiest from 24 px (18 points) up in [Rello, Pielot and Marcos 2016](https://researchr.org/publication/RelloPM16); lines of 55 characters were understood better than lines of 100 and judged easiest to read, in the studies reviewed by [Dyson 2004](https://gwern.net/doc/design/typography/2004-dyson.pdf). Each kind of screen keeps its own choice, so a folded phone and its open screen can differ. Or set your own: drag the handle at either edge of the text, or use the sliders, up to the whole screen. [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation) advises at most 80 characters. In the terminal, Alt+← and Alt+→ make the text narrower or wider. Below 45 characters the right edge is left uneven, because stretching short lines opens holes between the words.
-- **Your files are at hand.** The panel on the left comes by its button, with a swipe to the right, or with Ctrl+\\; on a wide screen the pin keeps it beside the text. It has the chapters of your document and every other document in the library, by name or the newest first; the outline of the whole document; and what you had open before. Search finds a file by its title or name, and words in the text of all files; a tap leads to the words. Make a new chapter or paper there; rename or delete a file with a long press or its three dots, and the document's `\input` and `\include` lines follow. A deleted file can be brought back from the message that says so, and is kept in `~/.local/state/texink/removed`. The chapters before and after are one tap away at the end of the text, and Ctrl+F finds words in it.
+- **Your files are at hand.** The panel on the left comes by its button, with a swipe to the right, or with Ctrl+\\; on a wide screen the pin keeps it beside the text. It has the chapters of your document and every other document in the library, by name or the newest first; the outline of the whole document; and what you had open before. Search finds a file by its title or name, and words in the text of all files; a tap leads to the words. Make a new chapter or paper there; rename or delete a file with a long press or its three dots, and the document's `\input` and `\include` lines follow. A deleted file can be brought back from the message that says so, and is kept in `~/.local/state/texadillo/removed`. The chapters before and after are one tap away at the end of the text, and Ctrl+F finds words in it.
 - **In the colours you like.** As the PDF, white, paper, night, or night when your device is dark; in the PDF's letters or plain ones.
 - **You can talk a passage through.** Mark some text on the page, press Talk, and say what you want, by typing or dictating. With nothing marked, it is about the whole file, and each change is shown in its place. While you talk, mark any words, also new ones, and what you say next is about those. Claude or Codex answers through its own command-line program, and you see the text change, with every change marked, while you talk. Nothing enters your document until you press Keep, and one Undo takes it back. If you want none of this, Settings turns Talk off.
 
@@ -25,35 +25,35 @@ A quiet LaTeX editor for the terminal, made for writing on an Android phone or t
 - **It keeps your work.** Unsaved text is copied every few seconds, because Android may stop Termux at any moment. If another program changes the file, the page follows, or asks which of the two to keep.
 
 ```
-texink              go on where you stopped
-texink FILE.tex     open a file (or a folder)
-texink write [FILE] open it, and the page to write on, at once
-texink pdf [FILE]   make the PDF, and say plainly what went wrong if it fails
-texink new "Title"  start a new paper in the library folder
-texink settings     choose the model to talk with, colours, folders
-texink --help       every command and key
+texadillo              go on where you stopped
+texadillo FILE.tex     open a file (or a folder)
+texadillo write [FILE] open it, and the page to write on, at once
+texadillo pdf [FILE]   make the PDF, and say plainly what went wrong if it fails
+texadillo new "Title"  start a new paper in the library folder
+texadillo settings     choose the model to talk with, colours, folders
+texadillo --help       every command and key
 ```
 
 ## Install
 
-On Ubuntu 22.04 or later, install the package. If there is one under [Releases](https://github.com/mkarpowi/texink/releases), download it; or build it:
+On Ubuntu 22.04 or later, install the package. If there is one under [Releases](https://github.com/mkarpowi/texadillo/releases), download it; or build it:
 
 ```
 sudo apt install git build-essential debhelper
-git clone https://github.com/mkarpowi/texink && cd texink
+git clone https://github.com/mkarpowi/texadillo && cd texadillo
 dpkg-buildpackage -us -uc -b
-sudo apt install ../texink_*_all.deb
+sudo apt install ../texadillo_*_all.deb
 ```
 
-This brings LaTeX and everything else that texink needs, several hundred megabytes if you have no LaTeX yet. `sudo apt remove texink` takes the program away and leaves your documents, settings and unsaved copies.
+This brings LaTeX and everything else that Texadillo needs, several hundred megabytes if you have no LaTeX yet. `sudo apt remove texadillo` takes the program away and leaves your documents, settings and unsaved copies.
 
-Anywhere else, copy `texink` to a folder on your `PATH`, such as `~/.local/bin`, and make it executable.
+Anywhere else, copy `texadillo` to a folder on your `PATH`, such as `~/.local/bin`, and make it executable.
 
-It needs Python 3.9 or later and a TeX distribution with `latexmk`. The page also needs poppler-utils (`pdffonts`, `pdftocairo`, `pdftoppm`, `pdftotext`), and uses the document's fonts if they are OpenType files that `kpsewhich` can find. The PDF and the browser are opened by `termux-open` and `termux-open-url` on Android and by `xdg-open` on a Linux desktop; without them, for example over ssh, texink shows the file or the address instead.
+It needs Python 3.9 or later and a TeX distribution with `latexmk`. The page also needs poppler-utils (`pdffonts`, `pdftocairo`, `pdftoppm`, `pdftotext`), and uses the document's fonts if they are OpenType files that `kpsewhich` can find. The PDF and the browser are opened by `termux-open` and `termux-open-url` on Android and by `xdg-open` on a Linux desktop; without them, for example over ssh, Texadillo shows the file or the address instead.
 
-Settings (^L) are kept in `~/.config/texink/config`. The page's pictures are kept in `~/.local/state/texink/page`, which can be deleted at any time. The page is served on 127.0.0.1 only, at an address that changes each time, and on Linux only to the user who runs texink.
+Settings (^L) are kept in `~/.config/texadillo/config`. Until version 0.11 the program was called texink; your settings, conversations and deleted files come along when you first start it under the new name. The page's pictures are kept in `~/.local/state/texadillo/page`, which can be deleted at any time. The page is served on 127.0.0.1 only, at an address that changes each time, and on Linux only to the user who runs Texadillo.
 
-Talk needs `claude` (Claude Code) or `codex` installed and signed in; choose the program and the model in Settings. When you ask for something, texink sends that company your words, the passage, the document's title and a little of the text on either side; if nothing is marked, the whole file that is open, without what you have hidden and without lines that are comments. It sends nothing otherwise. The agents are started without tools, and only the passage, or that file, can change. Voice uses the browser's own speech recognition and voices, which may send the sound and the words read out to the browser's maker. Chrome has both; Firefox has no speech recognition, so the button is not shown there. The microphone is off when you turn it off, while texink speaks, after three silences, and when you leave the page. Your keyboard's dictation works too. Claude Code and Codex keep the conversations in their own folders on this device, as they do with every other; texink notes only which one belongs to which document.
+Talk needs `claude` (Claude Code) or `codex` installed and signed in; choose the program and the model in Settings. When you ask for something, Texadillo sends that company your words, the passage, the document's title and a little of the text on either side; if nothing is marked, the whole file that is open, without what you have hidden and without lines that are comments. It sends nothing otherwise. The agents are started without tools, and only the passage, or that file, can change. Voice uses the browser's own speech recognition and voices, which may send the sound and the words read out to the browser's maker. Chrome has both; Firefox has no speech recognition, so the button is not shown there. The microphone is off when you turn it off, while Texadillo speaks, after three silences, and when you leave the page. Your keyboard's dictation works too. Claude Code and Codex keep the conversations in their own folders on this device, as they do with every other; Texadillo notes only which one belongs to which document.
 
 ## Phones, foldables and tablets
 
@@ -72,13 +72,13 @@ and in Ubuntu, where this logs you in as root, as `apt` needs:
 ```
 apt update
 apt install git python3 latexmk poppler-utils texlive-latex-extra texlive-fonts-recommended texlive-science
-git clone https://github.com/mkarpowi/texink ~/texink
-mkdir -p ~/.local/bin && ln -s ~/texink/texink ~/.local/bin/texink
+git clone https://github.com/mkarpowi/texadillo ~/texadillo
+mkdir -p ~/.local/bin && ln -s ~/texadillo/texadillo ~/.local/bin/texadillo
 ```
 
-If `texink` is not found, log in again, or add `~/.local/bin` to your `PATH`. Add whatever fonts and packages your documents use. If you work in Ubuntu as another user, run the last two lines as that user; fonts and packages for TeX can also go in that user's own `~/texmf`, without root. On Samsung devices, add Termux to Settings → Battery → Background usage limits → Never auto sleeping apps, so that texink is not stopped while the browser is in front.
+If `texadillo` is not found, log in again, or add `~/.local/bin` to your `PATH`. Add whatever fonts and packages your documents use. If you work in Ubuntu as another user, run the last two lines as that user; fonts and packages for TeX can also go in that user's own `~/texmf`, without root. On Samsung devices, add Termux to Settings → Battery → Background usage limits → Never auto sleeping apps, so that Texadillo is not stopped while the browser is in front.
 
-If something looks wrong on a screen, `~/.local/state/texink/screens.json` and `page-errors.txt` say what the browser reported. They stay on your device.
+If something looks wrong on a screen, `~/.local/state/texadillo/screens.json` and `page-errors.txt` say what the browser reported. They stay on your device.
 
 ## Tests
 
