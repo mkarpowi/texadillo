@@ -36,7 +36,13 @@ texadillo --help       every command and key
 
 ## Install
 
-On Ubuntu 22.04 or later, install the package. If there is one under [Releases](https://github.com/mkarpowi/texadillo/releases), download it; or build it:
+On Ubuntu 22.04 or later, download the package from [Releases](https://github.com/mkarpowi/texadillo/releases/latest) and install it, in the folder where it is:
+
+```
+sudo apt install ./texadillo_*_all.deb
+```
+
+Or build it yourself:
 
 ```
 sudo apt install git build-essential debhelper
