@@ -10,7 +10,8 @@ for name, text in FILES.items():
     open(f"{work}/library/{name}", "w").write(text)
 os.makedirs(work + "/config/texadillo")
 open(work + "/config/texadillo/config", "w").write(f"[texadillo]\nlibrary = {work}/library\n")
-env = dict(os.environ, XDG_CONFIG_HOME=work + "/config", XDG_STATE_HOME=work + "/state", TERM="xterm")
+env = dict(os.environ, XDG_CONFIG_HOME=work + "/config", XDG_STATE_HOME=work + "/state", TERM="xterm", GIT_CONFIG_GLOBAL=work + "/gitconfig", GIT_CONFIG_NOSYSTEM="1", GIT_PAGER="cat", GIT_CEILING_DIRECTORIES=work)
+open(work + "/gitconfig", "w").write("[user]\n name = A. Writer\n email = a@example.com\n[init]\n defaultBranch = main\n")
 N = [0, 0]
 
 
@@ -26,6 +27,15 @@ ok("--help", "side panel" in run("--help").stdout, run("--help").stdout)
 r = run("new", "The Lake")
 r2 = run("new", "The Lake")
 ok("a title that is taken", r2.returncode and "already there" in r2.stderr and "Traceback" not in r2.stderr, r2.stderr)
+subprocess.run(["git", "init", "-q", "--bare", "-b", "main", work + "/server.git"], env=env, check=True)
+with open(work + "/ssh", "w") as f:  # like ssh with a key that has a passphrase: without a terminal there is nobody to ask
+    f.write("""#!/bin/sh
+( : </dev/tty ) 2>/dev/null || { echo 'git@example.invalid: Permission denied (publickey).' >&2; exit 255; }
+printf 'Passphrase: ' >/dev/tty; read x </dev/tty; [ "$x" = secret ] || exit 255
+for last; do :; done; exec sh -c "$last"
+""")
+os.chmod(work + "/ssh", 0o755)
+env["GIT_SSH_COMMAND"] = work + "/ssh"
 pid, fd = pty.fork()
 if not pid:
     os.execvpe(sys.executable, [sys.executable, PROGRAM, work + "/library/lake/one.tex"], env)
@@ -53,6 +63,29 @@ ok("the settings have Talk", see(r"Talk +on", b"\x0c"))
 ok("which can be turned off", see(r"Talk +off, only read and write", b"\x1b[B\x1b[B\r"))
 ok("and stays off", "talk = off" in open(work + "/config/texadillo/config").read())
 ok("back to the text", see("The boat was old", b"\x1b"))
+ok("a folder without git", see("No git in lake yet", b"\x04"))
+ok("git begins, and its menu opens", see(r"Another git command", b"y") and os.path.isdir(work + "/library/lake/.git"))
+time.sleep(.3)
+ok("git gets the terminal", see(r"No commits yet[\s\S]*Enter goes back", b"another\rstatus\r"))
+ok("and gives it back", see("Another git command", b"\r"))
+time.sleep(.3)
+ok("a question before work is lost", see("throw away work", b"another\rclean -fd\r") and os.path.exists(work + "/library/lake/one.tex"))
+ok("which can be answered with no", see("Another git command", b"\x1b"))
+time.sleep(.3)
+ok("a commit", see("Commit 6 files", b"commit\r") and see("What changed", b"\r") and see("Committed 6 files: The lake", b"The lake\r", 20))
+time.sleep(.3)
+ok("the earlier commits", see(r"The lake +\d+ \w+", b"earlier\r"))
+time.sleep(.2)
+ok("and what changed in one", see(r"A. Writer[\s\S]*Enter goes back", b"\r"))
+ok("the menu again", see("Another git command", b"\r"))
+time.sleep(.3)
+ok("a server is asked for", see("Address to push to", b"push\r"))
+ok("a key with a passphrase: git asks for it in the terminal", see("Passphrase", f"ssh://example.invalid{work}/server.git\r".encode(), 20))
+ok("and then it works", see("Enter goes back", b"secret\r", 20) and see("Pushed", b"\r"))
+same = [subprocess.run(["git", "rev-parse", "main"], cwd=work + x, env=env, capture_output=True, text=True).stdout for x in ("/server.git", "/library/lake")]
+ok("it is on the server", same[0] and same[0] == same[1], same)
+time.sleep(.3)
+ok("the text again", see("The boat was old", b"\x1b"))
 time.sleep(.2)
 os.write(fd, b"Now ")
 time.sleep(.3)

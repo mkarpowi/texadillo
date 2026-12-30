@@ -1,3 +1,14 @@
+texadillo (0.14.0) noble; urgency=medium
+
+  * Git: commit, pull and push from the side panel of the page, or with Ctrl+D
+    in the terminal, and any other git command. What changed is shown word by
+    word, in a file that is not committed yet and in earlier commits.
+  * If a pull finds the same place changed on both sides, everything stays as
+    it was until you say whose words to keep there.
+  * A folder without git can get one, which leaves out what LaTeX makes.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Wed, 30 Dec 2026 21:47:58 +0100
+
 texadillo (0.13.0) noble; urgency=medium
 
   * The page looks like Emdillo, its sister for Markdown: a bar at the top that

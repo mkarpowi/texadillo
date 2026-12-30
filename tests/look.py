@@ -1,6 +1,6 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, write, draw, code, keys, looks, bar, sizes, card, talk. Without a name, all of them."""
-import json, os, sys, time
+Parts: panel, git, write, draw, code, keys, looks, bar, sizes, card, talk. Without a name, all of them."""
+import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Browser, Stage
 from book import FILES, ONE
@@ -184,6 +184,152 @@ def part_panel():
     b.screen(1280, 800)
     b.wait("document.body.classList.contains('dock')", 5)
     same("no mistakes in the page, wide", b.errors, [])
+    b.close(), s.close()
+
+
+def gitted(t):
+    """A git of its own, never the author's."""
+    before(t)
+    os.environ.update(GIT_CONFIG_GLOBAL=t.HOME + "/gitconfig", GIT_CONFIG_NOSYSTEM="1", GIT_CEILING_DIRECTORIES=t.HOME)
+    with open(t.HOME + "/gitconfig", "w") as f:
+        f.write("[user]\n name = A. Writer\n email = a@example.com\n[init]\n defaultBranch = main\n")
+
+
+# what does not fit in the panel, or lies under something else; also with the panel scrolled to its end
+CRAMPED = """(function(){var out=[],s=document.getElementById('side').getBoundingClientRect();[].forEach.call(document.querySelectorAll('#tabs button,#git button,#git textarea,#git input,#git b,#git small,#gx input,#gx button,#gv button,#gv b,#gt,#box button,#box input'),function(e){
+ var r=e.getBoundingClientRect(),n=e.id||e.className||e.textContent;if(!r.width||!r.height)return;if(r.left<s.left-1||r.right>s.right+1)out.push(n+' sticks out');if(/BUTTON/.test(e.tagName)&&e.scrollWidth>e.clientWidth+1)out.push(n+' is cut off');
+ if(e.tagName==='BUTTON'&&(r.width<43||r.height<42))out.push(n+' is small: '+Math.round(r.width)+' x '+Math.round(r.height))});
+ var g=document.getElementById('git');if(g.scrollWidth>g.clientWidth+1)out.push('it scrolls sideways');return out.join('; ')})()"""
+
+
+def part_git():
+    s, b = start(prepare=gitted)
+    lake, other, server = s.path("lake"), s.work + "/other", s.work + "/server.git"
+
+    def git(*a, at=lake):
+        r = subprocess.run(["git", *a], cwd=at, capture_output=True, text=True)
+        assert not r.returncode, (a, r.stderr)
+        return r.stdout.strip()
+
+    def fits(what):
+        for w, h, touch in ((320, 640, True), (412, 915, True), (915, 412, True), (1280, 800, False), (412, 915, True)):
+            b.screen(w, h, touch)
+            time.sleep(.12)
+            same(f"{what} fits {w} x {h}", b.js(CRAMPED), "")
+    b.tap("#bs")
+    time.sleep(.35)
+    b.tap("#tg")
+    b.wait("/no git yet/.test(document.getElementById('gb').textContent)", 10)
+    fits("a folder without git")
+    click_text(b, "#gb button", "Keep versions here")
+    b.wait("document.querySelectorAll('#gf .it').length===6", 10)
+    same("everything goes in at first", text(b, "#gk"), "Commit 6 files")
+    b.tap("#gk")
+    b.wait("/few words/.test(document.getElementById('n').textContent)", 5)
+    b.type("The lake")
+    b.tap("#gk")
+    b.wait("/^Everything/.test(document.getElementById('gf').textContent)", 10)
+    same("the commit", (git("log", "--format=%s"), text(b, "#gh .tt"), b.js("document.getElementById('gm').value")), ("The lake", "The lake", ""))
+    # to a server
+    git("init", "-q", "--bare", "-b", "main", server, at=s.work)
+    b.tap("#gps")
+    b.wait("!document.getElementById('box').hidden", 10)
+    fits("the question where to push")
+    b.type(server)
+    b.key("Enter")
+    b.wait("/^Pushed main/.test(document.getElementById('n').textContent)", 15)
+    same("it is there", git("rev-parse", "main", at=server), git("rev-parse", "HEAD"))
+    git("clone", "-q", server, other, at=s.work)
+    # writing, then git: what is written goes in without saving it by hand
+    b.tap("#sx")
+    time.sleep(.35)
+    b.js("document.querySelector('#p p').click()")
+    b.wait("!!document.querySelector('#p .ed textarea')", 5)
+    b.key("End")
+    b.type(" At last")
+    b.wait("!document.getElementById('sv').hidden", 5)
+    open(lake + "/plan.txt", "w").write("a plan\n")
+    b.tap("#bs")
+    time.sleep(.35)
+    b.wait("document.querySelectorAll('#gf .it').length>0", 10)
+    b.tap("#tg")
+    b.wait("document.querySelectorAll('#gf .it').length===2", 10)
+    same("a new file that is not in the document stays out, until it is ticked", (text(b, "#gk"), b.js("[].map.call(document.querySelectorAll('#gf input'),function(e){return e.checked}).join()")), ("Commit 1 file", "true,false"))
+    b.js("document.querySelectorAll('#gf input')[1].click()")
+    same("ticked", text(b, "#gk"), "Commit 2 files")
+    b.js("document.querySelectorAll('#gf input')[1].click()")
+    fits("what changed")
+    click_text(b, "#gf .nm", "one.tex")
+    b.wait("!document.getElementById('gv').hidden", 10)
+    ok("word by word", "At last" in b.js("[].map.call(document.querySelectorAll('#gt ins'),function(e){return e.textContent}).join()"), text(b, "#gt"))
+    fits("the changes")
+    b.js("history.back()")
+    b.wait("document.getElementById('gv').hidden", 5)
+    ok("Back closes the changes, not the panel", b.js("document.body.classList.contains('panel')"))
+    b.tap("#gm")
+    b.type("At last")
+    b.tap("#gk")
+    b.wait("document.getElementById('gps').textContent==='Push 1'", 10)
+    same("only that", git("show", "--name-only", "--format=%s", "HEAD").split(), ["At", "last", "one.tex"])
+    # both changed the same words
+    p = other + "/one.tex"
+    now = open(p).read()
+    line = next(l for l in now.split("\n") if l.startswith("The boat was old"))
+    open(p, "w").write(now.replace(line, "The boat was red."))
+    git("commit", "-qam", "Red", at=other), git("push", "-q", at=other)
+    b.tap("#gps")
+    b.wait("/Pull first/.test(document.getElementById('n').textContent)", 15)
+    click_text(b, "#n button", "Pull")
+    b.wait("/Whose words/.test(document.getElementById('n').textContent)", 15)
+    ok("nothing has changed yet", "At last" in s.text() and "red" not in s.text())
+    click_text(b, "#n button", "Take theirs")
+    b.wait("/^Pulled 1 commit/.test(document.getElementById('n').textContent)", 15)
+    b.wait("/The boat was red/.test(document.getElementById('p').textContent)", 10)
+    ok("theirs is on the page", "The boat was red." in s.text())
+    b.wait("document.getElementById('gps').textContent==='Push 2'", 10)
+    b.tap("#gps")
+    b.wait("/^Pushed 2/.test(document.getElementById('n').textContent)", 15)
+    # any command, and one that can lose work
+    b.tap("#gi")
+    b.type("log --oneline")
+    b.key("Enter")
+    b.wait("!document.getElementById('gv').hidden", 10)
+    ok("a command says what it says", "Red" in text(b, "#gt") and "At last" in text(b, "#gt"), text(b, "#gt"))
+    b.tap("#gz")
+    open(lake + "/one.tex", "a").write("To be lost.\n")
+    b.tap("#gi")
+    b.type("reset --hard")
+    b.key("Enter")
+    b.wait("!document.getElementById('box').hidden", 10)
+    ok("asked before", "throw away" in text(b, "#box") and "To be lost" in s.read("lake/one.tex"))
+    click_text(b, "#box button", "Run it")
+    b.wait("!document.getElementById('gv').hidden", 10)
+    ok("then done", "To be lost" not in s.read("lake/one.tex"))
+    b.tap("#gz")
+    # a long one can be stopped, and one writes meanwhile
+    open(s.work + "/ssh", "w").write("#!/bin/sh\nsleep 60\n")
+    os.chmod(s.work + "/ssh", 0o755)
+    os.environ["GIT_SSH_COMMAND"] = s.work + "/ssh"
+    git("remote", "set-url", "origin", "git@example.invalid:book.git")
+    b.tap("#gpl")
+    b.wait("document.getElementById('gst').getBoundingClientRect().width>0", 10)
+    s.wait(lambda: s.ed.git.p, 10, "for git")
+    fits("git at work")
+    b.tap("#sx")
+    time.sleep(.35)
+    b.js("document.querySelector('#p p').click()")
+    b.wait("!!document.querySelector('#p .ed textarea')", 5)
+    b.type("Meanwhile ")
+    s.wait(lambda: "Meanwhile " in s.text(), 5, "for the words")
+    ok("one writes while git works", s.ed.git.busy == "pull")
+    b.tap("#bs")
+    time.sleep(.35)
+    b.tap("#gst")
+    b.wait("/Stopped/.test(document.getElementById('n').textContent)&&document.getElementById('gst').getBoundingClientRect().width===0", 15)
+    os.environ.pop("GIT_SSH_COMMAND")
+    b.tap("#tf")
+    ok("the files again", visible(b, "#list") and not visible(b, "#git") and not visible(b, "#gx") and visible(b, "#sq"))
+    same("no mistakes in the page", b.errors, [])
     b.close(), s.close()
 
 

@@ -23,7 +23,7 @@ Recommends: lmodern,
             texlive-latex-extra,
             texlive-latex-recommended,
             xdg-utils
-Suggests: texlive-science, texlive-xetex
+Suggests: git, texlive-science, texlive-xetex
 Description: quiet LaTeX editor for the terminal, with a page to write on
  Texadillo shows a LaTeX document as what LaTeX makes of it: the preamble as a
  summary, and formulas, tables, lists and references as readable text. Move

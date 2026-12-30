@@ -20,6 +20,7 @@ In the editor
   ^Z  undo        ^Y  redo
   ^X  cut         ^C  copy        ^V  paste   (no selection: the paragraph)
   ^U  \\emph{...}  ^W  delete the word before the cursor
+  ^D  git: commit, pull, push, what changed, earlier commits, and any other command
   ^Space  start selecting (or Shift+arrows), Esc to stop
   Alt+Left, Alt+Right  narrower or wider text
   ^L  settings: the model to talk with, colours, and the rest (or tap the last line)
@@ -38,6 +39,8 @@ On the page (^R)
   the side panel (^\\, its button, or a swipe to the right): every file, the outline, what
   was open before; words in all files; a new chapter or paper; hold a name, or tap its
   dots, to rename or delete the file
+  Git, in the side panel: tick what goes in, say what changed, Commit; Pull and Push;
+  tap a file or a commit to see its changes; the line at the foot takes any git command
   mark some text and press Talk (or ^K): say what you want, by typing or dictating,
   and watch the text change as you talk; Keep it, or Go back
   with nothing marked, it is about the whole text; words you mark meanwhile are what
@@ -59,7 +62,7 @@ HOME = os.path.expanduser("~")
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "texadillo", "config")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texadillo")
 TERMUX = "/data/data/com.termux/files/usr"
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 
 DEFAULTS = """\
 # All of this can be changed inside Texadillo: press ^L.
@@ -2088,7 +2091,7 @@ ins{text-decoration:none;background:rgba(110,150,70,.26);border-radius:.15em}del
 .view.m,.view.s,.ed.s{font:.78em/1.5 monospace;text-align:left;text-indent:0;opacity:1}.ed.s textarea{hyphens:manual;text-align:left;text-indent:0;min-height:60vh}#p>.view{margin:.4em 0}
 ::highlight(find){background-color:rgba(240,190,60,.42);color:inherit}::highlight(here){background-color:#e8963a;color:#000}
 .why{display:block;font:.14rem/1.4 var(--ui);color:var(--a);margin-top:.5em}body.sans{font-family:var(--ui)}
-#main{margin-left:var(--off)}#main,#side,#list,#veil{touch-action:pan-y pinch-zoom}.dock{--off:3.3rem}.talking #p{padding-bottom:70vh}
+#main{margin-left:var(--off)}#main,#side,#veil{touch-action:pan-y pinch-zoom}.dock{--off:3.3rem}.talking #p{padding-bottom:70vh}
 #end{max-width:var(--w);margin:-52vh auto 0;padding:0 max(.2rem,calc(.9*var(--s))) 40vh;display:flex;gap:.16rem;font:.15rem/1.4 var(--ui);position:relative;pointer-events:none}#end:empty{display:none}
 #end button{pointer-events:auto;flex:1 1 0;min-width:0;text-align:left;color:var(--soft);padding:.12rem 0;border-top:1px solid var(--line);border-radius:0}#end button+button,#end .next{text-align:right}#end b{display:block;color:var(--a);font-weight:500}
 /* around the text: the bar, the writing tools, a word now and then */
@@ -2122,6 +2125,14 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 #foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:.28rem .14rem .14rem;background:linear-gradient(transparent,var(--side) 46%%);pointer-events:none}#foot button{pointer-events:auto;display:flex;align-items:center;gap:.08rem;border-radius:.24rem;padding:0 .2rem 0 .15rem;white-space:nowrap}#foot svg{width:.2rem;height:.2rem;margin:0}#foot #nc{color:var(--soft);padding:0 .08rem 0 .06rem}#foot #np{background:var(--a);color:var(--on);font-weight:600;box-shadow:0 .03rem .12rem rgba(0,0,0,.18);margin-left:auto}#np svg{stroke-width:2.2}.tiny #foot{padding:.28rem .08rem .1rem}.tiny #foot button{gap:.05rem}.tiny #foot #np{padding:0 .14rem 0 .1rem}
 #box{position:absolute;left:0;right:0;bottom:0;z-index:1;background:var(--paper);box-shadow:0 0 0 100vmax rgba(20,14,6,.3);border-radius:.22rem .22rem 0 0;padding:.16rem .1rem .12rem}#box p{margin:0;padding:0 .12rem .08rem;color:var(--soft);font-size:.13rem;overflow-wrap:anywhere;text-indent:0;text-align:left;hyphens:manual}#box>button{display:block;width:100%%;text-align:left;padding:0 .12rem;font-size:.16rem}#box .no{color:var(--soft)}
 #box input{display:block;width:100%%;min-height:.48rem;padding:0 .14rem;background:var(--tint);border-radius:.12rem;font-size:.16rem}#box .row{margin-top:.1rem}#box .yes{background:var(--a);border-color:var(--a);color:var(--on);font-weight:600}
+/* git: what changed, and what to do with it */
+#git{flex:1;overflow-y:auto;padding:.1rem .14rem .8rem;overscroll-behavior:contain}#git,#gt,#list{touch-action:pan-y pinch-zoom}#gb{padding:.04rem .06rem .08rem}#gb b{display:block;font-size:.17rem;overflow-wrap:anywhere}#gb small,#gh small{color:var(--soft);font-size:.125rem}
+#git .row>button{background:var(--paper);min-height:.46rem}#git .yes,#gps.on{background:var(--a)!important;color:var(--on);border-color:var(--a);box-shadow:none;font-weight:600}
+#gc{background:var(--card);border:1px solid var(--line);border-radius:.16rem;padding:.04rem;margin:.1rem 0 .06rem}#gc:focus-within{border-color:var(--a)}#gm{min-height:.48rem;max-height:24vh;overflow:auto;padding:.12rem .1rem .08rem;line-height:1.45}#gk{display:block;width:100%%;border-radius:.13rem}
+#gf .it input{width:.2rem;height:.2rem;margin:0;accent-color:var(--a)}#gf .it label{flex:none;width:.44rem;min-height:.48rem;display:flex;align-items:center;justify-content:center}#gf .nm{padding-left:.02rem}#git p{margin:0;padding:.12rem .06rem .04rem;color:var(--soft);font-size:.125rem;font-weight:600;text-indent:0;text-align:left;hyphens:manual}#git p.say{font-size:.15rem;font-weight:400}#gh .nm{padding-left:.06rem}
+#gx{flex:none;display:flex;align-items:center;gap:.08rem;margin:0;padding:.06rem .08rem calc(.06rem + env(safe-area-inset-bottom,0px)) .2rem;border-top:1px solid var(--line);color:var(--soft)}#gx input{flex:1;min-width:0;height:.48rem;font:.15rem ui-monospace,monospace;color:var(--ink);background:none;border:0;outline:0;margin:0;padding:0;border-radius:0}#gx button{color:var(--a)}
+#gv{position:absolute;inset:0;background:var(--side);display:flex;flex-direction:column}#gv>div:first-child{display:flex;align-items:center;flex:none;padding:.06rem .08rem;border-bottom:1px solid var(--line)}#gv b{flex:1;min-width:0;padding:.06rem .1rem;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#gt{flex:1;overflow:auto;outline:0;padding:.14rem .18rem .5rem;font:.17rem/1.55 page,Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}#gt.raw{font:.13rem/1.5 ui-monospace,monospace}#gt h4,#gt em{display:block;font:600 .13rem/1.4 var(--ui);color:var(--soft);margin:.16rem 0 .06rem}#gt em{font-weight:400;margin:0 0 .1rem}#gt hr{border:0;border-top:1px dashed var(--line);margin:.12rem 0}
 /* the settings */
 #l{display:none;position:fixed;left:var(--off);right:0;bottom:0;z-index:8;background:var(--paper);border-top:1px solid var(--line);font:.15rem/1.4 var(--ui);padding:.12rem .18rem calc(.14rem + env(safe-area-inset-bottom,0px));max-height:82%%;overflow-y:auto}.sizing #l{display:block}#l>div{max-width:5.6rem;margin:0 auto}
 .row{display:flex;gap:.08rem;align-items:center;margin:.04rem 0}.row>button{flex:1;min-width:0;border:1px solid var(--line)}.row>.on{border-color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}.row>span{flex:none;width:4.6em;color:var(--soft)}.row input{flex:1;min-width:0;height:.44rem;margin:0;accent-color:var(--a)}.row select{flex:1;min-width:0}
@@ -2154,9 +2165,12 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id=kd><select id=a aria-label="Talk with"></select><i></i><button id=y aria-label="The language you speak"></button><button id=u><svg viewBox="0 0 24 24"><path d="M12 3.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V6A2.5 2.5 0 0 1 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5"/><path class=x d="M4 4l16 16"/></svg></button><button id=m><svg><use href="#i-wave"/></svg><span></span></button><button id=go aria-label="Send"><svg><use href="#i-send"/></svg></button></div></div>
 <div id=ku></div></div></section>
 <div id=veil></div><aside id=side><div id=hd><button id=sx aria-label="Close the panel"><svg><use href="#i-side"/></svg></button><div id=wh><b id=wn></b><small id=wc></small></div><button id=wm aria-label="More"><svg><use href="#i-more"/></svg></button><button id=pin aria-label="Keep the panel open beside the text"><svg><use href="#i-pin"/></svg></button></div>
-<div id=tabs><button id=tf>Files</button><button id=th>Outline</button><button id=to>Recent</button></div>
+<div id=tabs><button id=tf>Files</button><button id=th>Outline</button><button id=to>Recent</button><button id=tg>Git</button></div>
 <div id=sf><label><svg><use href="#i-find"/></svg><input id=sq type=search placeholder="Search all files" aria-label="Find a file, or words in one" enterkeyhint=search autocapitalize=off></label><button id=so><svg><use href="#i-sort"/></svg><span id=st></span></button></div>
-<div id=list></div><div id=foot><button id=nc><svg><use href="#i-plus"/></svg><span></span></button><button id=np><svg><use href="#i-plus"/></svg>New paper</button></div><div id=box role=dialog hidden></div></aside>
+<div id=list></div><div id=git hidden><div id=gb></div><div class=row id=gpp><button id=gpl></button><button id=gps></button><button id=gst>Stop</button></div>
+<div id=gc><textarea id=gm rows=1 placeholder="What changed?" aria-label="What changed, in a few words"></textarea><button id=gk class=yes></button></div><div id=gf></div><div id=gh></div></div>
+<form id=gx hidden autocomplete=off><label for=gi>git</label><input id=gi placeholder="any other command" enterkeyhint=go autocapitalize=off autocorrect=off spellcheck=false><button aria-label="Run it"><svg><use href="#i-send"/></svg></button></form>
+<div id=gv hidden><div><button id=gz aria-label="Back"><svg><use href="#i-x"/></svg></button><b></b></div><div id=gt tabindex=-1></div></div><div id=foot><button id=nc><svg><use href="#i-plus"/></svg><span></span></button><button id=np><svg><use href="#i-plus"/></svg>New paper</button></div><div id=box role=dialog hidden></div></aside>
 <div id=l><div><div class=row id=lo><button id=o0><b>Aa</b><small>Relaxed</small></button><button id=o1><b style="font-size:.9em">Aa</b><small>Balanced</small></button><button id=o2><b style="font-size:.8em">Aa</b><small>Page</small></button></div>
 <label class=row><span>Size</span><input type=range id=ls min=14 max=36></label><label class=row><span>Width</span><input type=range id=lw min=20 max=80></label><span id=ln hidden></span>
 <div class=row id=lc><button data-v="">PDF</button><button data-v=auto>Auto</button><button data-v=paper>Paper</button><button data-v=white>White</button><button data-v=night>Night</button></div>
@@ -2470,7 +2484,7 @@ function deeper(){if(!deep&&!leaving&&W.history&&W.history.pushState){deep=true;
 function shallower(){W.clearTimeout(later1);later1=W.setTimeout(function(){if(deep&&!open1()){deep=false;leaving=true;W.history.back()}},80)} // one sheet may give way to another
 W.addEventListener('popstate',function(){if(leaving)leaving=false;else if(deep){deep=false;closeOne()}else return;if(open1())deeper()});
 function closeOne(){ // false: there was nothing left to close
- if(!$('box').hidden)shutBox();else if(has('sizing'))sizing(false);else if($('sq').value&&$('side').contains(D.activeElement)){$('sq').value='';seek()}
+ if(!$('box').hidden)shutBox();else if(has('sizing'))sizing(false);else if(!$('gv').hidden)$('gv').hidden=true;else if($('sq').value&&$('side').contains(D.activeElement)){$('sq').value='';seek()}
  else if(!$('fb').hidden)find(false);else if(has('panel'))panel(false);else if(talk)end(false);else if(ed)stop();else return false;return true}
 function shown1(){return has('panel')||has('dock')}
 function panel(yes){ // over the text, or, if it is pinned and there is room, beside it
@@ -2479,7 +2493,7 @@ function panel(yes){ // over the text, or, if it is pinned and there is room, be
  if((yes&&d?'1':'')!==(LK.dock||'')&&has('wide'))looks('dock',yes&&d?'1':'');shutBox();
  $('bs').setAttribute('aria-expanded',String(!!yes));$('pin').setAttribute('aria-pressed',String(LK.pin==='1'));
  if(yes){if(!d)deeper();side();fetch1()}else{if(a&&a.blur&&$('side').contains(a))a.blur();shallower()}}
-function fetch1(f){get('files',function(d){shelf=d;ends();if(shown1())side();if(f)f()})}
+function fetch1(f){get('files',function(d){shelf=d;ends();if(shown1())side();if(f)f()});if(shown1()&&tab==='git')gitlook()}
 function ends(){ // the parts before and after this one
  var n=$('end'),l=shelf?shelf.parts.filter(function(p){return p.heads.length}):[],i;n.innerHTML='';
  for(i=0;i<l.length&&l[i].path!==path;)i++;if(i===l.length||l.length<2)return;
@@ -2505,8 +2519,8 @@ function when1(t){var d=new Date(t*1000),n=new Date();return d.toDateString()===
 function num(n){return n===1?'1 word':String(n).replace(/\B(?=(\d{3})+$)/g,',')+' words'}
 function fits(q,s){s=s.toLowerCase();return q.toLowerCase().split(/\s+/).every(function(w){return s.indexOf(w)>=0})}
 function side(){
- var l=$('list'),q=$('sq').value.trim(),at=l.scrollTop,s=shelf,any;each([['tf','files'],['th','heads'],['to','old']],function(x){$(x[0]).className=tab===x[1]?'on':''});
- $('sf').hidden=$('foot').hidden=tab!=='files';l.innerHTML='';if(!s){l.appendChild(make('p','','Reading …'));return}
+ var l=$('list'),q=$('sq').value.trim(),at=l.scrollTop,s=shelf,any;each([['tf','files'],['th','heads'],['to','old'],['tg','git']],function(x){$(x[0]).className=tab===x[1]?'on':''});
+ $('sf').hidden=$('foot').hidden=tab!=='files';l.hidden=tab==='git';$('git').hidden=!l.hidden;l.innerHTML='';gitdraw();if(!s){l.appendChild(make('p','','Reading …'));return}
  $('wn').textContent=s.title;$('wc').textContent=num(s.parts.reduce(function(n,p){return n+p.words},0));$('nc').lastChild.textContent='New '+s.kind;$('nc').hidden=!s.root;
  $('st').textContent=LK.order==='new'?'Newest':'A\u2013Z';$('so').setAttribute('aria-label',LK.order==='new'?'Newest first. Change to order by name':'By name. Change to newest first');
  function group(t){l.appendChild(make('p','gr',t))}
@@ -2533,6 +2547,58 @@ function side(){
  l.scrollTop=at}
 function seek(){var q=$('sq').value.trim(),n=++seeking;found=null;W.clearTimeout(wait1);side();$('list').scrollTop=0;
  if(q.length>1)wait1=W.setTimeout(function(){get('search?'+encodeURIComponent(q),function(d){if(n===seeking){found=d;side()}})},220)}
+// ---- git: what changed, commits, pull and push. A long one has its own line to the program, and does not hold up the writing
+var ver=null,ticks={},working='',looking=0;
+function post(m,f){var x=new XMLHttpRequest();m.who=me;m['do']='git';x.open('POST','do');x.onload=function(){var r;try{r=JSON.parse(x.responseText)}catch(e){r={ok:false,why:'Texadillo did not understand'}}f(r)};
+ x.onerror=function(){f({ok:false,why:'Texadillo does not answer'})};x.send(JSON.stringify(m))}
+function gitlook(){var n=++looking;get('git',function(d){if(n!==looking)return;ver=d;gitdraw();if(d.busy&&!working)W.setTimeout(function(){if(n===looking)gitlook()},1500)})}
+function stored(f){stop();(function again(){send({'do':'store'},function(r){if(r.ok)f();else refused(r,again)})})()} // git sees files, so what is written goes there first
+function git1(name,m,f){ // name: what it says meanwhile
+ if(working||!free1())return;say('');working=name;gitdraw();
+ send({'do':'store'},function(r){if(!r.ok){working='';gitdraw();refused(r,function(){git1(name,m,f)});return}
+  post(m,function(r){working='';if(r.ok){if(r.note)say(r.note);if(f)f(r)}else gitno(name,m,f,r);fetch1()})})}
+function gitno(name,m,f,r){ // it did not go: what can be done about it
+ function again(k,v){return function(){var n={},i;for(i in m)n[i]=m[i];n[k]=v;git1(name,n,f)}}
+ if(r.outside)refused(r,function(){git1(name,m,f)});
+ else if(r.clash)say(r.why,[['Keep mine',again('keep','mine')],['Take theirs',again('keep','theirs')]],true);
+ else if(r.remote&&m.what==='push')name1(r.why,'','git@github.com:you/book.git','Push',function(v){if(v)again('address',v)()});
+ else if(r.risky)ask1(r.why,[['Run it',again('sure',true)]]);
+ else if(r.login)say(r.why+'. In the terminal, press Ctrl+D and choose Push or Pull: there it can ask you.',null,true);
+ else if(r.pull)say(r.why,[['Pull',pull1]],true);
+ else say(r.why,null,true)}
+function pull1(){git1('Pulling',{what:'pull'})}
+function push1(){git1('Pushing',{what:'push'})}
+function chosen1(){return ver&&ver.files?ver.files.filter(function(f){return f.path in ticks?ticks[f.path]:f.on}):[]}
+function some(n,w){return n+' '+w+(n===1?'':'s')}
+function gitdraw(){
+ var d=ver,b=$('gb'),f=$('gf'),h=$('gh'),at=working||d&&d.busy&&'git is at work: '+d.busy,l,n;if(tab!=='git'){$('gx').hidden=true;$('gv').hidden=true;return}
+ b.innerHTML=f.innerHTML=h.innerHTML='';$('gx').hidden=$('gpp').hidden=!(d&&d.git);$('gc').hidden=!(d&&d.git&&(d.files.length||d.unfinished));
+ if(!d){b.appendChild(make('small','','Reading …'));return}
+ if(!d.ok){b.appendChild(make('p','say',d.why));return}
+ if(!d.git){b.appendChild(make('p','say','With git, you can go back to every version that you commit, and send your work to a server such as GitHub. This folder has no git yet.'));
+  n=make('button','yes','Keep versions here');n.style.width='100%';n.disabled=!!at;n.addEventListener('click',function(){git1('Beginning',{what:'begin'})});b.appendChild(n);return}
+ l=chosen1();b.appendChild(make('b','',d.branch==='(detached)'?'An earlier commit, on no branch':d.branch));
+ b.appendChild(make('small','',at?at+' …':d.unfinished?'A '+d.unfinished+' is not finished':d.up?(d.ahead||d.behind?'':'The same as on the server'):d.first?'Nothing is committed yet':'Not on a server yet'));if(!b.lastChild.textContent)b.lastChild.textContent=[d.ahead?some(d.ahead,'commit')+' to push':'',d.behind?d.behind+' to pull':''].filter(Boolean).join(', ');
+ $('gpl').textContent='Pull'+(d.behind?' '+d.behind:'');$('gps').textContent='Push'+(d.ahead?' '+d.ahead:'');$('gps').className=d.ahead||!d.up&&!d.first&&d.remotes.length?'on':'';
+ $('gpl').hidden=$('gps').hidden=!!at;$('gst').hidden=!at;$('gps').disabled=d.first;$('gk').disabled=!!at||!l.length&&!d.unfinished;$('gk').textContent=l.length?'Commit '+some(l.length,'file'):'Commit';
+ f.appendChild(make('p','',d.files.length?'Changed':'Everything is committed.'));
+ each(d.files.slice(0,200),function(x){
+  var i=x.path.lastIndexOf('/')+1,r=make('div','it'),t=make('label'),c=make('input'),m=make('button','nm');c.type='checkbox';c.checked=l.indexOf(x)>=0;c.setAttribute('aria-label',x.path+' goes in');
+  c.addEventListener('change',function(){ticks[x.path]=c.checked;gitdraw()});t.appendChild(c);r.appendChild(t);m.appendChild(make('span','tt',x.path.slice(i)||x.path));m.appendChild(make('small','',x.what+(i&&x.path.slice(i)?' · '+x.path.slice(0,i-1):'')));
+  m.addEventListener('click',function(){view1(x.path,{path:x.path})});r.appendChild(m);f.appendChild(r)});
+ if(d.files.length>200)f.appendChild(make('p','',(d.files.length-200)+' more are not shown'));
+ if(d.log.length){h.appendChild(make('p','','Committed before'));each(d.log,function(x){h.appendChild(row(x.what,when1(x.when)+' · '+x.who,false,function(){view1(x.what,{commit:x.id})}))})}}
+function view1(title,m){m.what='changes';post(m,function(r){if(!r.ok){say(r.why);return}
+ var t=paper1(title,'');each(r.parts,function(p){if(p[0]==='f'&&m.path)return;
+  if(p[0]==='f'||p[0]==='t'||p[0]==='@'){t.appendChild(p[0]==='@'?make('hr'):make(p[0]==='f'?'h4':'em','',p[1]));return}
+  t.appendChild(p[0]===' '?D.createTextNode(p[1]):make(p[0]==='+'?'ins':'del','',p[1]))});if(!t.firstChild)t.appendChild(make('em','','Nothing in the text of a file.'))})}
+function paper1(title,c){var t=$('gt');$('gv').querySelector('b').textContent=title;t.className=c;t.innerHTML='';$('gv').hidden=false;t.scrollTop=0;return t}
+at1('gpl',pull1);at1('gps',push1);at1('gst',function(){post({what:'stop'},function(){})});at1('gz',function(){$('gv').hidden=true});
+at1('gk',commit1);$('gm').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)&&!ev.isComposing){ev.preventDefault();commit1()}});$('gm').addEventListener('input',function(){grow($('gm'))});
+function commit1(){var l=chosen1().map(function(f){return f.path});if($('gk').disabled)return;if(!$('gm').value.trim()){say('Say in a few words what changed');$('gm').focus();return}
+ git1('Committing',{what:'commit',message:$('gm').value,files:l},function(r){$('gm').value='';grow($('gm'));ticks={};say(r.note,[['Push',push1]])})}
+$('gx').addEventListener('submit',function(ev){ev.preventDefault();var v=$('gi').value.trim();if(!v)return;$('gi').blur();
+ git1('Running',{what:'run',text:v},function(r){paper1('git '+v.replace(/^git\s+/,''),'raw').textContent=r.text;$('gi').value=''})});
 // what can be done with a file: a sheet at the foot of the list
 function shutBox(){$('box').hidden=true;$('box').innerHTML=''}
 function ask1(title,acts){
@@ -2826,7 +2892,7 @@ function tap(i,f){$(i).addEventListener('mousedown',still);$(i).addEventListener
 function at1(i,f){$(i).addEventListener('click',f)}
 tap('z',function(){sizing(!has('sizing'))});tap('pen',pen);tap('dn',stop);at1('bs',function(){panel(!shown1())});at1('sx',function(){panel(false)});at1('veil',function(){panel(false)});at1('bf',function(){find($('fb').hidden)});
 at1('pin',function(){note();looks('pin',LK.pin==='1'?'':'1');panel(true)});at1('w',function(){if(!talk&&$('w').className==='bad')mistake()});
-each([['tf','files'],['th','heads'],['to','old']],function(x){at1(x[0],function(){tab=x[1];$('list').scrollTop=0;side()})});
+each([['tf','files'],['th','heads'],['to','old']],function(x){at1(x[0],function(){tab=x[1];$('list').scrollTop=0;side()})});at1('tg',function(){tab='git';side();if(!talk)stored(gitlook);else gitlook()});
 $('sq').addEventListener('input',seek);$('sq').addEventListener('focus',stop);at1('so',function(){looks('order',LK.order==='new'?'':'new');side()});
 at1('np',function(){begin1('paper','A new paper in '+(shelf?shelf.folder:'the library'),'Its title')});
 at1('nc',function(){begin1('part','A new '+shelf.kind+' after this one','Its title')});
@@ -3106,6 +3172,373 @@ class Agent:
             pass
 
 
+# ---------------------------------------------------------------- git: the versions of a document
+
+class Trouble(Exception):
+    """Something went wrong; it is told to the author in these words. more: what can be done about it."""
+    def __init__(self, why, **more):
+        super().__init__(why)
+        self.more = more
+
+
+some = lambda n, what: f"{n} {what}" + ("" if n == 1 else "s")
+
+
+class Git:
+    """What git does for a document. It gets no terminal and nothing to read here, so it never waits for an answer that nobody sees."""
+    ASTRAY = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR", "GIT_NAMESPACE"}  # to another repository
+    LOGIN = "git needs a password, or a key it could not use"
+    WORDS = [  # what git says, and what the author is told
+        (r"tell me who you are|empty ident|auto-detect email", "git does not know who you are yet. Give it two commands: config --global user.name \"Your Name\" and config --global user.email you@example.com", {}),
+        (r"could not read (Username|Password)|Authentication failed|Permission denied|Host key verification|prompts disabled|gpg failed|failed to sign", LOGIN, {"login": True}),
+        (r"Could not resolve|timed out|unreachable|Connection (refused|reset|closed)|No route to host|unable to access", "The server could not be reached. Are you online?", {}),
+        (r"\[rejected\]|fetch first|non-fast-forward", "The server has commits that you do not have yet. Pull first, then push.", {"pull": True}),
+        (r"untracked working tree files would be overwritten", "The pull brings a file that is here already and not in git yet{}. Commit yours or give it another name, then pull.", {}),
+        (r"would be overwritten|unstaged changes|uncommitted changes", "There are changes that are not committed, where the pull changes something too{}. Commit first, then pull.", {}),
+        (r"Not possible to fast-forward", "Both sides have new commits, and your git is set not to join them (pull.ff = only).", {}),
+        (r"unrelated histories", "The server has another history, which did not begin with this one. To join them: git pull --allow-unrelated-histories", {}),
+        (r"index\.lock", "Another git is at work here, or was cut off. If none is, delete the file index.lock in the folder .git", {})]
+    LEFT = "aux bbl bcf blg fdb_latexmk fls idx ilg ind lof log lot nav out run.xml snm synctex.gz toc vrb xdv".split()
+    MOST = 200_000
+
+    def __init__(self):
+        self.lock, self.p, self.busy, self.halted, self.mine = threading.Lock(), None, "", False, None
+
+    # -- running it
+    @classmethod
+    def env(cls, **more):
+        return dict({k: v for k, v in os.environ.items() if k not in cls.ASTRAY}, **more)
+
+    def call(self, folder, *args, feed=None, both=False):
+        """(whether it went well, what it wrote, what it complained of)"""
+        if not shutil.which("git"):
+            raise Trouble("git is not installed. On Ubuntu: sudo apt install git")
+        calm = [x for c in ("core.quotepath=false", "color.ui=false", "log.showSignature=false", "advice.detachedHead=false") for x in ("-c", c)]
+        p = subprocess.Popen(["git", *calm, *args], cwd=folder, stdin=subprocess.DEVNULL if feed is None else subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT if both else subprocess.PIPE, start_new_session=True,
+                             env=self.env(LC_ALL="C.UTF-8", LANGUAGE="", GIT_TERMINAL_PROMPT="0", GIT_EDITOR="true", GIT_PAGER="cat"))
+        mine = self.mine == threading.get_ident()
+        if mine:
+            self.p = p
+            if self.halted:
+                self.stop()
+        out, err = p.communicate(None if feed is None else feed.encode("utf-8", "surrogateescape"))
+        if mine:
+            self.p = None
+            if self.halted and p.returncode:
+                raise Trouble("Stopped")
+        return not p.returncode, out.decode("utf-8", "surrogateescape"), (err or b"").decode("utf-8", "replace")
+
+    def need(self, folder, *args, **k):
+        ok, out, err = self.call(folder, *args, **k)
+        if not ok:
+            raise self.trouble(err.strip() or out)
+        return out
+
+    @classmethod
+    def trouble(cls, said):
+        lines = [l for l in said.strip().split("\n") if l.strip() and not l.startswith("hint:")]
+        for pattern, words, more in cls.WORDS:
+            if re.search(pattern, said, re.I):
+                names = [os.path.basename(l.strip()) for l in lines if l.startswith("\t")]
+                return Trouble(words.replace("{}", f" ({', '.join(names[:3])}{' …' if len(names) > 3 else ''})" if names else ""), **more)
+        told = [l for l in lines if re.match(r"(fatal|error): ", l)] or lines[-3:] or ["git stopped, and did not say why"]
+        return Trouble("git says: " + " ".join(re.sub(r"^(fatal|error): ", "", l.strip()) for l in told[:3])[:400])
+
+    def alone(self, name, f):
+        """One thing at a time. It can be stopped from elsewhere."""
+        if not self.lock.acquire(False):
+            raise Trouble(f"git is still at work: {self.busy}")
+        try:
+            self.busy, self.halted, self.mine = name, False, threading.get_ident()
+            return f()
+        finally:
+            self.busy, self.p, self.mine = "", None, None
+            self.lock.release()
+
+    def stop(self):
+        self.halted, p = True, self.p
+        if p and p.poll() is None:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)  # git tidies up after itself, and takes ssh along
+            except OSError:
+                pass
+
+    # -- how things are
+    def where(self, folder):
+        """The top folder and git's own folder, or None where there is no git."""
+        ok, out, err = self.call(folder, "rev-parse", "--show-toplevel", "--absolute-git-dir")
+        if ok:
+            return out.rstrip("\n").split("\n")[:2]
+        if "not a git repository" in err:
+            return None
+        raise self.trouble(err)
+
+    def top(self, folder):
+        got = self.where(folder)
+        if not got:
+            raise Trouble("This folder has no git yet")
+        return got
+
+    def now(self, folder):
+        d = self.state(folder, log=0)
+        if not d["git"]:
+            raise Trouble("This folder has no git yet")
+        return d
+
+    def conf(self, top):
+        out = self.call(top, "config", "-z", "--get-regexp", r"^(remote\..*\.url|branch\..*\.rebase|pull\.(rebase|ff)|status\.showuntrackedfiles)$")[1]
+        return dict(x.partition("\n")[::2] for x in out.split("\0") if x)
+
+    @staticmethod
+    def unfinished(own):
+        for name, files in (("merge", ["MERGE_HEAD"]), ("rebase", ["rebase-merge", "rebase-apply"]), ("cherry-pick", ["CHERRY_PICK_HEAD"]), ("revert", ["REVERT_HEAD"])):
+            if any(os.path.exists(os.path.join(own, f)) for f in files):
+                return name
+        return ""
+
+    def state(self, folder, parts=(), log=12):
+        """The branch, what changed, and what was committed last. parts: the document's files, which go in also when they are new."""
+        got = self.where(folder)
+        if not got:
+            return {"git": False, "busy": self.busy}
+        (top, own), conf = got, self.conf(got[0])
+        d = {"git": True, "top": top, "branch": "", "up": "", "ahead": 0, "behind": 0, "first": False, "files": [], "log": [], "busy": self.busy,
+             "unfinished": self.unfinished(own), "remotes": [k[7:-4] for k in conf if k.startswith("remote.")]}
+        some_new = "no" if conf.get("status.showuntrackedfiles") in ("no", "false") else "all"
+        rows, up = iter(self.need(top, "--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "-u" + some_new).split("\0")), ""
+        for r in rows:
+            if r.startswith("# branch."):
+                k, _, v = r[9:].partition(" ")
+                if k == "oid":
+                    d["first"] = v == "(initial)"
+                elif k == "head":
+                    d["branch"] = v
+                elif k == "upstream":
+                    up = v
+                elif k == "ab":  # absent when the server has no such branch (any more)
+                    d["up"], (d["ahead"], d["behind"]) = up, (abs(int(x)) for x in v.split())
+            elif r[:2] in ("1 ", "2 ", "u ", "? "):
+                n = {"1": 8, "2": 9, "u": 10, "?": 1}[r[0]]
+                f = r.split(" ", n)
+                what = {"2": "renamed", "u": "in conflict", "?": "new"}.get(r[0]) or ("deleted" if "D" in f[1] else "new" if f[1][0] == "A" else "changed")
+                x = {"path": f[n], "what": what, "tracked": r[0] != "?"}
+                x["on"] = x["tracked"] or os.path.join(top, f[n]) in parts or d["first"] and not f[n].endswith("/")
+                if r[0] == "2":
+                    x["from"] = next(rows)
+                d["files"].append(x)
+        d["files"].sort(key=lambda x: (not x["on"], x["path"]))
+        if log and not d["first"]:
+            for l in self.need(top, "log", f"-n{log}", "--format=%h%x00%an%x00%ct%x00%s").split("\n"):
+                x = l.split("\0")
+                if len(x) == 4:
+                    d["log"].append({"id": x[0], "who": x[1], "when": int(x[2]), "what": x[3]})
+        return d
+
+    @staticmethod
+    def told(d):
+        """The state in a few words."""
+        n = len(d["files"])
+        l = [some(n, "changed file") if n else "everything is committed"]
+        if d["unfinished"]:
+            l.insert(0, f"a {d['unfinished']} is not finished")
+        if d["behind"]:
+            l.append(f"{d['behind']} to pull")
+        if d["ahead"]:
+            l.append(f"{d['ahead']} to push")
+        elif d["remotes"] and not d["up"] and not d["first"]:
+            l.append("not pushed yet")
+        return " · ".join(l)
+
+    def changes(self, folder, path="", commit=""):
+        """What changed, word by word: [kind, words], where + is new, - is gone, a space stayed, @ is a gap, f a file and t what was said about it."""
+        top, out = self.top(folder)[0], []
+        how = ["--word-diff=porcelain", "-U1", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", "-M"]
+
+        def add(k, s):
+            if out and out[-1][0] == k and k in "+- ":
+                out[-1][1] += s
+            else:
+                out.append([k, s])
+        if commit:
+            if not re.fullmatch(r"[0-9a-f]{4,64}", commit):
+                raise Trouble("There is no such commit")
+            said, _, text = self.need(top, "show", "-m", "--first-parent", "--format=%an, %ad%n%n%B%x00", "--date=format:%d %B %Y, %H:%M", *how, commit, "--").partition("\0")
+            add("t", said.strip())
+        else:
+            d = self.now(folder)
+            f = next((f for f in d["files"] if f["path"] == path), None)
+            if not f:
+                raise Trouble("This file has no changes now")
+            if not f["tracked"] or d["first"]:
+                try:
+                    with open(os.path.join(top, path), "rb") as h:
+                        new = h.read(self.MOST)
+                except OSError as e:
+                    raise Trouble(f"{path}: {e.strerror}")
+                return [["t", "A new file"], ["t", "It is not text"] if b"\0" in new else ["+", new.decode("utf-8", "replace")]]
+            text = self.need(top, "--literal-pathspecs", "diff", "HEAD", *how, "--", path, *([f["from"]] if f.get("from") else []))
+        head, room = True, self.MOST
+        for l in text.split("\n"):
+            if l.startswith("diff --git "):
+                head = True
+                add("f", l.rpartition(" b/")[2])
+            elif l.startswith("@@"):
+                if not head:
+                    add("@", "")
+                head = False
+            elif head:
+                if l.startswith("Binary files"):
+                    add("t", "It is not text")
+            elif l == "~":
+                add(" ", "\n")
+            elif l and l[0] in "+- ":
+                add(l[0], l[1:])
+            room -= len(l)
+            if room < 0:
+                add("t", "… and more, which is not shown here")
+                break
+        return out
+
+    # -- doing things
+    def begin(self, folder, root=None):
+        """Git for a folder that has none, without what LaTeX leaves behind."""
+        if self.where(folder):
+            raise Trouble("There is git here already")
+        named = self.call(folder, "config", "init.defaultBranch")[1].strip()
+        self.need(folder, "init", *([] if named else ["-b", "main"]))
+        p = os.path.join(folder, ".gitignore")
+        if not os.path.lexists(p):
+            pdf = [f"/{os.path.basename(os.path.splitext(root)[0])}.pdf"] if root and os.path.dirname(root) == folder else []
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("# what LaTeX leaves behind\n" + "".join(x + "\n" for x in [f"*.{e}" for e in self.LEFT] + pdf))
+        return "Git keeps the versions of this folder from now on. Commit what is there, to begin."
+
+    def commit(self, folder, message, chosen):
+        d = self.now(folder)
+        top, known, message = d["top"], {f["path"]: f for f in d["files"]}, message.strip()
+        l = [known[p] for p in dict.fromkeys(chosen) if p in known]
+        if d["unfinished"] == "rebase":
+            raise Trouble("A rebase is not finished. Go on with git rebase --continue, or drop it with git rebase --abort")
+        if not l and not d["unfinished"]:
+            raise Trouble("Choose at least one file")
+        if not message:
+            raise Trouble("Say in a few words what changed")
+        for f in l:
+            if f["what"] == "in conflict" and re.search(r"^<<<<<<< ", slurp(os.path.join(top, f["path"])), re.M):
+                raise Trouble(f"{os.path.basename(f['path'])} still has both versions, between <<<<<<< and >>>>>>>. Choose, and take these lines out")
+        listed, names = ["--pathspec-from-file=-", "--pathspec-file-nul"], lambda l: "\0".join(n for f in l for n in (f["path"], f.get("from")) if n)
+        if d["unfinished"]:  # then git takes no list of files, but what was added before
+            if l:
+                self.need(top, "--literal-pathspecs", "add", "-A", *listed, feed=names(l))
+            self.need(top, "commit", "-m", message)
+        else:
+            new = [f for f in l if not f["tracked"]]
+            if new:
+                self.need(top, "--literal-pathspecs", "add", *listed, feed=names(new))
+            self.need(top, "--literal-pathspecs", "commit", "--only", "-m", message, *listed, feed=names(l))
+        return f"Committed {some(len(l), 'file')}: {message.splitlines()[0]}"
+
+    def server(self, d):
+        """The remote to work with when the branch has none of its own."""
+        if not d["remotes"]:
+            raise Trouble("Git does not know yet where to send this. Make an empty repository, for example on GitHub, and give its address.", remote=True)
+        return "origin" if "origin" in d["remotes"] else d["remotes"][0]
+
+    def join(self, folder, address):
+        address = address.strip()
+        if not address or address.startswith("-") or re.search(r"\s", address):
+            raise Trouble("This is not an address, such as git@github.com:you/book.git")
+        self.need(folder, "remote", "add", "origin", address)
+
+    def push(self, folder):
+        d = self.now(folder)
+        if d["first"]:
+            raise Trouble("Nothing is committed yet")
+        if d["up"] and not d["ahead"]:
+            return "Nothing to push: the server has everything that is committed"
+        if d["up"]:
+            self.need(d["top"], "push")
+            return f"Pushed {some(d['ahead'], 'commit')} to {d['up']}"
+        to = self.server(d)
+        self.need(d["top"], "push", "-u", to, "HEAD")
+        return f"Pushed {d['branch']} to {to}"
+
+    def fetch(self, folder):
+        """The first half of a pull: what is new on the server comes here, and no file changes."""
+        d = self.now(folder)
+        if d["unfinished"]:
+            raise Trouble(f"A {d['unfinished']} is not finished. Commit it, or drop it with git {d['unfinished']} --abort")
+        if d["up"]:
+            self.need(d["top"], "fetch")
+            return
+        to = self.server(d)
+        self.need(d["top"], "fetch", to)
+        if not self.call(d["top"], "rev-parse", "-q", "--verify", f"refs/remotes/{to}/{d['branch']}")[0]:
+            raise Trouble(f"The server has no {d['branch']} yet. Push first.")
+        self.need(d["top"], "branch", f"--set-upstream-to={to}/{d['branch']}")
+
+    def merge(self, folder, keep=""):
+        """The other half: it comes into the files. keep: mine or theirs, only where both changed the same place.
+        If it cannot be done, everything is again as it was. Returns what to say, and whether a file changed."""
+        top, own = self.top(folder)
+        n = int(self.need(top, "rev-list", "--count", "HEAD..@{u}"))
+        if not n:
+            return "Nothing new on the server", False
+        old, conf = self.need(top, "rev-parse", "HEAD").strip(), self.conf(top)
+        branch = self.need(top, "symbolic-ref", "--short", "HEAD").strip()
+        if conf.get(f"branch.{branch}.rebase", conf.get("pull.rebase", "false")) not in ("false", "no", "off", "0"):  # as the author has set it
+            way, args = "rebase", ["-X", {"mine": "theirs", "theirs": "ours"}[keep]] if keep else []  # it takes the sides the other way round
+        else:
+            way, args = "merge", ["--no-edit"] + (["--ff-only"] if conf.get("pull.ff") == "only" else []) + (["-X", {"mine": "ours", "theirs": "theirs"}[keep]] if keep else [])
+        ok, out, err = self.call(top, way, *args, "@{u}")
+        if not ok:
+            clash = [x for x in self.call(top, "diff", "--name-only", "--diff-filter=U", "-z")[1].split("\0") if x]
+            if self.unfinished(own):
+                self.need(top, way, "--abort")
+            if clash:
+                names = ", ".join(os.path.basename(x) for x in clash[:3]) + (" …" if len(clash) > 3 else "")
+                raise Trouble(f"{names}: git cannot join the two versions by itself. Nothing was changed. In a terminal: git {way} @{{u}}" if keep else
+                              f"You and the server changed the same place in {names}. Nothing was changed yet. Whose words there?", clash=not keep)
+            raise self.trouble(out + "\n" + err)
+        files = [x for x in self.need(top, "diff", "--name-only", "-z", old, "HEAD").split("\0") if x]
+        names = ", ".join(os.path.basename(x) for x in files[:3]) + (f" and {len(files) - 3} more" if len(files) > 3 else "")
+        return f"Pulled {some(n, 'commit')}" + (f": {names}" if files else ""), bool(files)
+
+    # -- a command as the author types it
+    @staticmethod
+    def words(text):
+        import shlex
+        try:
+            l = shlex.split(re.sub("[“”„]", '"', text))  # as a phone writes them
+        except ValueError:
+            raise Trouble("A quotation mark is missing")
+        l = l[1:] if l[:1] == ["git"] else l
+        if not l:
+            raise Trouble("Which command? For example: log, switch, stash")
+        return [os.path.expanduser(x) if x.startswith("~") else x for x in l]
+
+    @staticmethod
+    def risky(args, folder):
+        """Whether it can throw away work that nothing else keeps."""
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            i += 2 if args[i] in ("-c", "-C") else 1
+        what, rest = (args[i], args[i + 1:]) if i < len(args) else ("", [])
+        has = lambda *l: any(a in l or a.split("=")[0] in l or re.fullmatch("-[A-Za-z]+", a) and any(len(x) == 2 and x[1] in a[1:] for x in l) for a in rest)
+        return bool(what == "reset" and has("--hard", "--merge", "--keep") or what == "clean" and not has("-n", "--dry-run")
+                    or what == "checkout" and (has("-f", "--force", "--") or any(a == "." or os.path.exists(os.path.join(folder, a)) for a in rest))
+                    or what == "restore" and (not has("--staged", "-S") or has("--worktree", "-W")) or what == "switch" and has("-f", "--force", "--discard-changes", "-C", "--force-create")
+                    or what == "push" and (has("-f", "--force", "--force-with-lease", "--mirror", "--delete", "-d", "--prune") or any(a[0] in "+:" for a in rest if a))
+                    or what == "branch" and (has("-D") or has("-d", "--delete") and has("-f", "--force")) or what == "stash" and rest[:1] in (["drop"], ["clear"])
+                    or what == "rm" and not has("--cached") or what in ("filter-branch", "reflog", "update-ref", "gc", "prune") and bool(rest))
+
+    def typed(self, folder, args):
+        ok, out, _ = self.call(folder, *args, both=True)
+        out = out.encode("utf-8", "replace").decode()
+        return (out[:self.MOST] + "\n… and more, which is not shown here" if len(out) > self.MOST else out).strip("\n") or ("Done. git had nothing to say." if ok else "git stopped, and did not say why.")
+
+
 class Page:
     """The text in the PDF's own type, to read and to write, at an address only this device can open."""
     def __init__(self, cfg, wake):
@@ -3114,7 +3547,7 @@ class Page:
         self.press, self.labels, self.kept, self.auxed, self.lock = None, {}, [], None, threading.Lock()
         self.made, self.region, self.todo, self.touched = (None, None), None, collections.deque(), 0
         self.agent, self.leaving, self.talk = None, None, {}
-        self.read, self.whole, self.went = {}, None, ""
+        self.read, self.whole, self.went, self.git = {}, None, "", None
         token, page = os.urandom(12).hex(), self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -3157,7 +3590,7 @@ class Page:
     # -- what is on the page
     def show(self, ed):
         """Called by the editor after every key."""
-        b, root = ed.buf, ed.root
+        b, root, self.git = ed.buf, ed.root, ed.git
         if self.state and self.state["path"] != b.path:
             self.region, self.kept = None, []
         r = self.region
@@ -3418,6 +3851,8 @@ class Page:
         if path in ("files", "search"):  # these only read, and may take a moment too
             import urllib.parse
             return self.reply(req, "application/json", json.dumps(self.files() if path == "files" else self.search(urllib.parse.unquote(who))).encode("utf-8", "replace"))
+        if path == "git":
+            return self.reply(req, "application/json", json.dumps(self.versions({"what": "state"})).encode())
         if re.fullmatch(r"font/[0-3]", path) and self.press:
             self.look()
             if self.faces[int(path[-1])]:
@@ -3456,6 +3891,8 @@ class Page:
         what = m.get("do")
         if what in ("warm", "ask", "hush"):
             return self.converse(what, m)
+        if what == "git":  # by itself too: a push may take a minute, and the writing goes on meanwhile
+            return self.versions(m)
         if what == "set":  # the settings that concern the page; the terminal has them all
             agent, _, model = str(m.get("talk") or "").partition("|")
             new = {"agent": agent, "model": model} if agent in PEOPLE and (not model or MODEL.fullmatch(model)) else {}
@@ -3503,6 +3940,10 @@ class Page:
             except OSError:
                 pass
             return {"ok": True}
+        return self.job(m)
+
+    def job(self, m):
+        """Something for the editor's own thread, and what came of it."""
         done, box = threading.Event(), []
         job = (m, done, box)
         self.todo.append(job)  # only the editor's own thread touches the text
@@ -3514,6 +3955,54 @@ class Page:
             except ValueError:  # it has just begun
                 done.wait()
         return box[0]
+
+    def versions(self, m):
+        """Git, for the page. What is slow is done here; the text itself, and the files under it, are the editor's."""
+        g, st, what = self.git, self.state, m.get("what")
+        here, folder = st["path"], os.path.dirname(st["path"])
+
+        def job(**m):
+            while True:
+                r = self.job(m)
+                if not r.get("again"):
+                    break
+            if not r["ok"]:
+                raise Trouble(r.pop("why"), **{k: v for k, v in r.items() if k != "ok"})
+            return r.get("note") or ""
+
+        def pull():
+            g.fetch(folder)
+            return job(do="land", keep=m.get("keep") if m.get("keep") in ("mine", "theirs") else "")
+
+        def push():
+            if m.get("address"):
+                g.join(folder, str(m["address"]))
+            return g.push(folder)
+
+        def run():
+            args = g.words(str(m.get("text") or ""))
+            if g.risky(args, folder) and not m.get("sure"):
+                raise Trouble(f"git {' '.join(args)}: this can throw away work, and git may not be able to bring it back.", risky=True)
+            text = g.typed(folder, args)
+            return {"text": text, "note": job(do="follow")}
+        try:
+            if what == "stop":
+                g.stop()
+                return {"ok": True}
+            if what == "state":
+                return dict(g.state(folder, included(st["root"]) if st["root"] else [here]), ok=True)
+            if what == "changes":
+                return {"ok": True, "parts": g.changes(folder, str(m.get("path") or ""), str(m.get("commit") or ""))}
+            does = {"pull": pull, "push": push, "run": run, "begin": lambda: g.begin(folder if not st["root"] else os.path.dirname(st["root"]), st["root"]),
+                    "commit": lambda: g.commit(folder, str(m.get("message") or ""), [str(f) for f in m.get("files") or []])}.get(what)
+            if not does:
+                raise Trouble("Texadillo does not know this")
+            r = g.alone({"run": "git"}.get(what, what), does)
+            return dict(r if isinstance(r, dict) else {"note": r}, ok=True)
+        except Trouble as e:
+            return dict(e.more, ok=False, why=str(e))
+        except (OSError, subprocess.SubprocessError) as e:
+            return {"ok": False, "why": f"git could not be started: {e}"}
 
     def work(self, ed):
         while self.todo:
@@ -3550,6 +4039,18 @@ class Page:
                 self.region = None
             ed.make(bool(m.get("show")), take)
             return None if not b.dirty else ed.msg
+        if what == "store":  # to the file only, without a PDF
+            return self.OUTSIDE if b.dirty and b.changed_outside() else None if ed.save() else ed.msg
+        if what == "land":
+            if b.dirty and b.changed_outside():
+                return self.OUTSIDE
+            try:
+                return {"ok": True, "note": ed.land(m["keep"])}
+            except Trouble as e:
+                return dict(e.more, ok=False, why=str(e))
+        if what == "follow":
+            ed.follow()
+            return {"ok": True, "note": "" if os.path.exists(b.path) else ed.msg}
         if what in self.SHELF:
             return self.SHELF[what](self, ed, m)
         if what == "code":
@@ -4137,7 +4638,7 @@ class Editor:
         self.cfg, self.term, self.buffers, self.buf, self.root = cfg, term, {}, None, None
         self.msg, self.clip, self.query, self.show, self.err = "", "", "", False, -1
         self.free, self.marking, self.saved_v, self.saved_t, self.polled = False, False, None, 0, 0
-        self.builder, self.told = Builder(term.wake), None
+        self.builder, self.told, self.git = Builder(term.wake), None, Git()
         self.state, self.page = load_state(), None
         if self.state["width"].get("asked") != cfg.width:  # the settings say something new
             self.state["width"] = {"asked": cfg.width}
@@ -4646,14 +5147,185 @@ class Editor:
         self.safety()
         b = self.buf
         if b and time.time() - self.polled > 2:
-            self.polled = time.time()
-            if b.changed_outside() and not b.dirty:
-                no = b.file_line()
-                b.mark()
-                b.load()
-                b.row = b.near(0)
-                b.go_line(no)
+            if self.follow():
                 self.msg = "Another program changed this file; this is the new version"
+
+    def follow(self):
+        """The file as it is now, if another program changed it and nothing here is unsaved. True if it was so."""
+        b, self.polled = self.buf, time.time()
+        if not os.path.exists(b.path):
+            self.msg = f"{os.path.basename(b.path)} is not there any more. Here is its last text; saving brings the file back"
+        if b.dirty or not b.changed_outside():
+            return False
+        no = b.file_line()
+        b.mark()
+        b.load()
+        b.row = b.near(0)
+        b.go_line(no)
+        return True
+
+    # -- git
+    def land(self, keep=""):
+        """What was fetched comes into the files, between two keys: nothing can be written meanwhile."""
+        if not self.save():
+            raise Trouble(self.msg or "The text is not saved yet")
+        note, new = self.git.merge(os.path.dirname(self.buf.path), keep)
+        self.follow()
+        if new and self.root:
+            self.builder.request(self.root)
+        return note
+
+    def during(self, name, f):
+        """Something slow, while the screen stays alive. Esc stops it."""
+        box = []
+
+        def go():
+            try:
+                box.append((self.git.alone(name, f), None))
+            except Exception as e:
+                box.append((None, e))
+            self.term.wake()
+        threading.Thread(target=go, daemon=True).start()
+        while not box:
+            self.draw(f"git {name} …  Esc stops it")
+            k = self.term.key(1)
+            if k and k[0] in ("esc", "c-c", "c-q"):
+                self.git.stop()
+            elif not k:
+                self.background()
+        if box[0][1]:
+            raise box[0][1]
+        return box[0][0]
+
+    def outside(self, args, pause=True):
+        """Git itself in the whole terminal, with its pager, its editor and its questions."""
+        folder, env = os.path.dirname(self.buf.path), self.git.env()
+        pager = subprocess.run(["git", "var", "GIT_PAGER"], cwd=folder, env=env, capture_output=True, text=True).stdout.split()
+        if not pause and pager and os.path.basename(pager[0]) == "less":
+            env["LESS"] = "R"  # it waits by itself, also when the text is short
+        else:
+            pause = True
+        self.term.__exit__()
+        old = signal.signal(signal.SIGINT, lambda *a: None)  # ^C is for git
+        try:
+            print("$ git " + " ".join(args), flush=True)
+            code = subprocess.call(["git", *args], cwd=folder, env=env)
+            if pause or code:
+                print(f"\n{'Done' if not code else 'git stopped'}. Enter goes back to the text ", end="", flush=True)
+                while os.read(0, 1024)[-1:] not in (b"\n", b"\r", b""):
+                    pass
+        finally:
+            signal.signal(signal.SIGINT, old)
+            self.term.__enter__()
+            self.term.prev = []
+        self.follow()
+        return code
+
+    def versions(self):
+        """Commit, pull, push and the rest, each with one key or one tap."""
+        g, at, why = self.git, 0, None
+        if not self.save():
+            return
+        folder, root = os.path.dirname(self.buf.path), self.root
+        while True:
+            try:
+                d = g.state(folder, included(root) if root else [self.buf.path], 40)
+            except (Trouble, OSError) as e:
+                self.msg = str(e)
+                return
+            try:
+                if not d["git"]:
+                    top = os.path.dirname(root) if root else folder
+                    if self.choose(f"No git in {os.path.basename(top)} yet.  y: keep its versions from now on  Esc: no", "y") is None:
+                        return
+                    why = g.begin(top, root)
+                    continue
+                n = len(d["files"])
+                rows = [("Commit", some(n, "changed file") if n else "nothing changed", "commit"), ("Pull", f"{d['behind']} to come" if d["behind"] else "", "pull"),
+                        ("Push", some(d["ahead"], "commit") if d["ahead"] else "" if d["up"] or d["first"] else "not pushed yet", "push"),
+                        ("What changed", "", "diff"), ("Earlier commits", "", "log"), ("Another git command", "", "other"), ("Done", "", None)]
+                got = self.pick(why or f"Git · {d['branch']} · {g.told(d)}", [(0, *r) for r in rows], at)
+                if got in (None, "documents"):
+                    return
+                at, why = [r[2] for r in rows].index(got), None
+                if got == "commit":
+                    why = self.commit(d) if n else "Nothing changed since the last commit"
+                    at = 2 if why and why.startswith("Committed") else at
+                elif got == "pull":
+                    why = self.pull(folder)
+                elif got == "push":
+                    why = self.push(folder)
+                elif got == "diff":
+                    if n and not d["first"]:
+                        self.outside(["diff", "--word-diff=color", "HEAD"], False)
+                    why = "Every file is new" if d["first"] else None if n else "Nothing changed since the last commit"
+                elif got == "log":
+                    c = self.pick("Earlier commits · Enter shows what changed", [(0, l["what"], time.strftime("%-d %b", time.localtime(l["when"])), l["id"]) for l in d["log"]]) if d["log"] else None
+                    if c and c != "documents":
+                        self.outside(["show", "--word-diff=color", c], False)
+                elif got == "other":
+                    text = self.ask("git ")
+                    if text and text.strip():
+                        args = g.words(text)
+                        if not g.risky(args, folder) or self.choose("This can throw away work for good.  y: do it  Esc: no", "y"):
+                            self.outside(args)
+            except Trouble as e:
+                why = str(e)
+                if not d["git"]:
+                    self.msg = why
+                    return
+            except OSError as e:
+                self.msg = f"git could not be started: {e.strerror}"
+                return
+            if self.page:
+                self.page.changed()
+
+    def commit(self, d):
+        """Which files, and what changed in them."""
+        on, at = {f["path"] for f in d["files"] if f["on"]}, 0
+        while True:
+            rows = [(0, f"Commit {some(len(on), 'file')}" if on or not d["unfinished"] else "Commit", "", True)]
+            rows += [(0, ("✓ " if f["path"] in on else "   ") + f["path"], f["what"], f["path"]) for f in d["files"]]
+            got = self.pick("What goes in? Enter takes a file out, or in", rows, at)
+            if got in (None, "documents"):
+                return None
+            if got is True:
+                break
+            at = [r[3] for r in rows].index(got)
+            on ^= {got}
+        text = self.ask("What changed? ")
+        if text is None:
+            return None
+        return self.during("commit", lambda: self.git.commit(d["top"], text, [f["path"] for f in d["files"] if f["path"] in on]))
+
+    def pull(self, folder):
+        try:
+            self.during("pull", lambda: self.git.fetch(folder))
+        except Trouble as e:
+            if not e.more.get("login") or self.outside(["fetch"]):
+                raise
+        try:
+            return self.land()
+        except Trouble as e:
+            if not e.more.get("clash"):
+                raise
+            k = self.choose(f"{str(e).split('. Nothing')[0]}.  m: keep mine there  t: take theirs there  Esc: neither", "mt")
+            return self.land({"m": "mine", "t": "theirs"}[k]) if k else "Not pulled; everything is as it was"
+
+    def push(self, folder):
+        try:
+            return self.during("push", lambda: self.git.push(folder))
+        except Trouble as e:
+            if e.more.get("remote"):
+                address = self.ask("Address to push to: ")
+                if not address or not address.strip():
+                    return None
+                self.git.join(folder, address)
+                return self.push(folder)
+            if not e.more.get("login"):
+                raise
+            d = self.git.state(folder, log=0)
+            return "git push did not work" if self.outside(["push"] if d["up"] else ["push", "-u", self.git.server(d), "HEAD"]) else "Pushed"
 
     def next_error(self):
         r = self.builder.last.get(self.root)
@@ -4836,6 +5508,8 @@ class Editor:
             self.outline()
         elif k == "c-l":
             self.settings()
+        elif k == "c-d":
+            self.versions()
         elif k == "c-f":
             origin = (b.row, b.col)
             got = self.ask("Find: ", self.query, lambda t: self.find(t, origin=origin))
@@ -4886,6 +5560,7 @@ class Editor:
             self.safety(True)
             raise
         finally:
+            self.git.stop()
             if self.page:
                 self.page.converse("hush", {})
 

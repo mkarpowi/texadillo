@@ -60,11 +60,13 @@ goes to the next LaTeX error,
 shows or hides the LaTeX,
 .B Ctrl+L
 opens the settings,
+.B Ctrl+D
+opens git: commit, pull, push, what changed, earlier commits and any other command,
 .B Ctrl+G
 shows all keys, and
 .B Ctrl+Q
 quits.
-The page has a side panel with all files, their outline and a search in all of them, a row of writing tools, and settings for size, width and colours.
+The page has a side panel with all files, their outline, a search in all of them and git, a row of writing tools, and settings for size, width and colours.
 .SH PRIVACY
 The page is served on 127.0.0.1 only, to the user who runs
 .BR texadillo ,
@@ -80,6 +82,10 @@ If nothing is marked, the whole file that is open is sent, without what is hidde
 Talk can be turned off in the settings.
 The page's settings have the voice that reads aloud, from those the browser offers.
 Listening uses the browser's speech recognition, which may send the sound to the browser's maker.
+.PP
+Git reaches the server of the document's repository when you pull, push, or type a command that does, and at no other time.
+A commit has the files as they are, with hidden notes and comments.
+.PP
 Nothing else is sent.
 Each document has one conversation, which Claude Code or Codex keeps in its own folder on this computer; the settings can start a new one.
 .SH ENVIRONMENT
