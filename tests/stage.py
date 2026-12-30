@@ -110,13 +110,16 @@ class Stage:
 
     @staticmethod
     def wait(f, secs=20, why=""):
-        end = time.time() + secs
-        while time.time() < end:
+        """Until it is so. Only time awake counts: a phone may stop everything for a minute and then go on."""
+        last = time.time()
+        while secs > 0:
             r = f()
             if r:
                 return r
             time.sleep(.03)
-        raise AssertionError(f"waited {secs} s in vain {why}")
+            now = time.time()
+            secs, last = secs - min(now - last, .25), now
+        raise AssertionError(f"waited in vain {why}")
 
     def close(self):
         self.screen.press("leave")

@@ -1,3 +1,17 @@
+texadillo (0.13.0) noble; urgency=medium
+
+  * The page looks like Emdillo, its sister for Markdown: a bar at the top that
+    goes away while you read on, the writing tools at the foot, and its colours.
+  * Talk is a card with the question, the model, the voice and one button to
+    send or stop; an answer has "Go back" and "Keep it" side by side, and a tap
+    goes from one changed place to the next.
+  * The pen begins writing where you are reading, and ends it.
+  * Android's Back closes Talk too, and Settings can be opened over it.
+  * A long formula shown as LaTeX no longer makes the page wider than the
+    screen.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Tue, 29 Dec 2026 19:39:15 +0100
+
 texadillo (0.12.0) noble; urgency=medium
 
   * A new name: texink is now Texadillo, and the command is texadillo. Another

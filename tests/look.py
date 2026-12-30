@@ -1,5 +1,5 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, write, draw, code, keys, looks, sizes, talk. Without a name, all of them."""
+Parts: panel, write, draw, code, keys, looks, bar, sizes, card, talk. Without a name, all of them."""
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Browser, Stage
@@ -20,21 +20,25 @@ def same(what, got, want):
 
 class Parrot:
     """In the place of Claude: it says what it was told to say, and keeps what it was asked."""
-    says, asked = [], []
+    says, asked, hold = [], [], False
 
     def __init__(self, name, folder, model="", careful=False, old=None):
-        self.name, self.told, self.old, self.busy, self.id = name, None, bool(old), False, "talk-1"
+        self.name, self.told, self.old, self.busy, self.id, self.shut = name, None, bool(old), False, "talk-1", False
         self.p = type("P", (), {"poll": lambda self: None})()
 
     def ask(self, text):
         Parrot.asked.append(text)
         reply = Parrot.says.pop(0) if Parrot.says else "Yes."
+        while Parrot.hold and not self.shut:
+            time.sleep(.02)
+        if self.shut:
+            raise OSError("it was closed")
         for k in range(20, len(reply) + 20, 20):
             time.sleep(.01)
             yield reply[:k]
 
     def close(self):
-        pass
+        self.shut = True
 
 
 def before(t):
@@ -64,8 +68,8 @@ def mark(b, words):
       var s=getSelection();s.removeAllRanges();s.addRange(r);return}}throw Error('not on the page: '+q)})(%s)""" % json.dumps(words))
 
 
-def start(first="lake/one.tex", w=412, h=915, touch=True, dark=False, files=FILES):
-    s = Stage(files, first, before)
+def start(first="lake/one.tex", w=412, h=915, touch=True, dark=False, files=FILES, prepare=before):
+    s = Stage(files, first, prepare)
     b = Browser(os.environ["CHROME"], s.work + "/chrome")
     b.screen(w, h, touch, dark)
     b.go(s.url)
@@ -144,7 +148,7 @@ def part_panel():
     b.type("It came at noon.")
     s.wait(lambda: s.text() == "\\chapter{The Storm}\n\nIt came at noon.\n\n", 5, s.text())
     ok("a new chapter, and one writes on at once", "\\include{The-Storm}" in s.read("lake/main.tex"))
-    b.tap("#dn")
+    done(b)
     time.sleep(.2)
     b.tap("#bs")
     time.sleep(.5)
@@ -186,6 +190,12 @@ def part_panel():
 def tool(b, k):
     b.js("document.querySelector('#kit [data-k=%s]').scrollIntoView({inline:'center'})" % k)
     b.tap("#kit [data-k=%s]" % k)
+
+
+def done(b):
+    """The last of the tools; on a phone the row is moved to it, as with a finger."""
+    b.js("document.getElementById('dn').scrollIntoView({inline:'center'})")
+    b.tap("#dn")
 
 
 def to_end(b):
@@ -269,7 +279,7 @@ def part_write():
     same("one, which gets smaller", value(b)[0], "\\subsection{}\n" + long)
     tool(b, "h")
     same("and goes away", value(b)[0], long)
-    b.tap("#dn")
+    done(b)
     same("no mistakes in the page", b.errors, [])
     b.close(), s.close()
 
@@ -299,7 +309,7 @@ def part_draw():
         ok(kind + " are drawn", b.js("!!document.querySelector('#p .ed.m .live figure:not(.old) img')"), text(b, "#p .ed.m .live"))
         seen.add(b.js("document.querySelector('#p .ed.m .live img').getAttribute('src')"))
         ok("what is to be written over is marked", b.js("(function(){var t=document.querySelector('#p .ed.m textarea');return t.value.slice(t.selectionStart,t.selectionEnd)})()") in ("First", "Off", "Reader", "Main idea"))
-        b.tap("#dn")
+        done(b)
     same("each has a picture of its own", len(seen), 4)
     same("no mistakes in the page, drawing", b.errors, [])
     b.close(), s.close()
@@ -317,7 +327,7 @@ def part_code():
     s.wait(lambda: s.text() == ONE.replace("sinks", "floats"), 5, "for the terminal")
     b.key("Enter")
     ok("Enter is a new line here", "floats\n." in value(b)[0])
-    b.tap("#dn")
+    done(b)
     b.wait("document.querySelector('#p h1')")
     s.wait(lambda: s.text() == ONE.replace("sinks", "floats\n"), 5, "for the last words")
     b.key("/", 191, 2)
@@ -457,14 +467,17 @@ def part_looks():
 SEEN = """(function(top){var out=[],w=innerWidth,h=innerHeight;[].forEach.call(document.querySelectorAll(top+' button,'+top+' select,'+top+' input,'+top+' textarea'),function(e){
   var r=e.getBoundingClientRect(),s=getComputedStyle(e),n=(e.id||e.getAttribute('data-k')||e.getAttribute('data-v')||e.textContent);if(!r.width||s.visibility==='hidden'||e.closest('#kit')||e.closest('#list'))return;
   if(r.left<-1||r.right>w+1)out.push(n+' is off the side');if(e.tagName==='BUTTON'&&e.scrollWidth>e.clientWidth+1)out.push(n+' is cut off');
-  if(r.top>=0&&r.bottom<=h){var t=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);if(t!==e&&!e.contains(t)&&!(t&&t.contains(e)&&e.disabled))out.push(n+' is covered by '+(t&&(t.id||t.className||t.tagName)))}});
+  var c=e.closest('#l,#k>div'),k=c?c.getBoundingClientRect():{top:0,bottom:h}; // what is scrolled away in a sheet is not covered
+  if(r.top>=k.top&&r.bottom<=k.bottom&&r.bottom<=h){var t=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);if(t!==e&&!e.contains(t)&&!(t&&t.contains(e)&&e.disabled))out.push(n+' is covered by '+(t&&(t.id||t.className||t.tagName)))}});
+  var l=[].filter.call(document.querySelectorAll(top+' button,'+top+' select,'+top+' textarea,'+top+' #r'),function(e){return e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('#list')&&!e.closest('#foot')&&!e.closest('#box')});
+  l.forEach(function(a,i){l.slice(i+1).forEach(function(b){var p=a.getBoundingClientRect(),q=b.getBoundingClientRect();if(Math.min(p.right,q.right)-Math.max(p.left,q.left)>1&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>1)out.push((a.id||a.textContent)+' lies on '+(b.id||b.textContent))})});
   if(document.documentElement.scrollWidth>w+1)out.push('the page is wider than the screen');return out})(%s)"""
 
 
 def part_sizes():
     """Nothing is cut off, covered or off the screen, on screens of every kind."""
     s, b = start()
-    for w, h in ((320, 640), (360, 740), (412, 915), (740, 360), (820, 1180), (1280, 800)):
+    for w, h in ((320, 640), (360, 740), (412, 915), (740, 360), (842, 878), (1280, 800)):
         b.screen(w, h, w < 1000)
         time.sleep(.25)
         same(f"the bar at {w}", b.js(SEEN % "'#s'"), [])
@@ -482,16 +495,18 @@ def part_sizes():
         same(f"the settings at {w}", b.js(SEEN % "'#l'"), [])
         b.js("document.getElementById('l').scrollTop=1e4")
         same(f"the settings at {w}, further down", b.js(SEEN % "'#l'"), [])
-        b.tap("#lx")
+        b.tap("#z")
         b.tap("#bf")
         same(f"finding at {w}", b.js(SEEN % "'#fb'"), [])
         b.tap("#fx")
         b.tap("#p p")
         b.wait("document.querySelector('#p .ed textarea')")
         same(f"writing at {w}", b.js(SEEN % "'#s'"), [])
+        s0 = b.js("[document.querySelector('#p .ed').getBoundingClientRect().top>=56,document.getElementById('kit').getBoundingClientRect().bottom===innerHeight]")
+        same(f"the piece is below the bar, the tools at the foot, at {w}", s0, [True, True])
         tool(b, "n")
         same(f"what can be added at {w}", b.js(SEEN % "'#n'"), [])
-        b.tap("#dn")
+        done(b)
         time.sleep(.2)
         b.js("window.scrollTo(0,0)")
         b.tap("#t")
@@ -500,7 +515,153 @@ def part_sizes():
         b.tap("#no")
         b.wait("!document.body.classList.contains('talking')", 5)
         time.sleep(.2)
+    # a formula without a space in it, before it is drawn
+    b.screen(412, 915, True)
+    b.js("(function(){var e=document.createElement('figure');e.innerHTML='<pre>'+new Array(180).join('x')+'</pre>';document.getElementById('p').appendChild(e)})()")
+    same("a long word does not make the page wider", b.js("[document.documentElement.scrollWidth,innerWidth]"), [412, 412])
+    # a browser that asks for the desktop site: it lays out 980 pixels and shrinks them to fit
+    b("Page.addScriptToEvaluateOnNewDocument", source="new MutationObserver(function(){var m=document.querySelector('meta[name=viewport]');if(m&&!/980/.test(m.content))m.content='width=980'}).observe(document,{childList:true,subtree:true})")
+    b.screen(412, 915, True)
+    b.go("about:blank")
+    b.go(s.url)
+    b.wait("document.querySelectorAll('#p>p').length>1&&visualViewport.scale<.5&&document.getElementById('s').getBoundingClientRect().height>120", 10)
+    same("shrunk, the bar is as high as ever", b.js("Math.round(document.getElementById('s').getBoundingClientRect().height*visualViewport.scale)"), 56)
+    same("shrunk, the bar", b.js(SEEN % "'#s'"), [])
+    b.js("document.getElementById('z').click()")
+    same("shrunk, the settings", b.js(SEEN % "'#l'"), [])
+    b.js("document.getElementById('z').click()")
+    b.js("document.getElementById('t').click()")
+    b.wait("document.body.classList.contains('talking')", 5)
+    same("shrunk, talking", b.js(SEEN % "'#k'"), [])
+    b.js("document.getElementById('no').click()")
     same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+
+def part_bar():
+    s, b = start("lake/two.tex", files=dict(FILES, **{"lake/two.tex": "\\chapter{The Lantern}\n\n" + "\n\n".join(f"Evening {i}. The lantern was lit again, and the lake lay still under it for a while." for i in range(60)) + "\n"}))
+    top = "document.getElementById('s').getBoundingClientRect().bottom"
+    same("the name of the file, and nothing to save", (text(b, "#wf"), visible(b, "#sv"), visible(b, "#wo")), ("two.tex", False, False))
+    b.js("scrollTo(0,900)")
+    b.wait(top + "<=1", 5)
+    b.js("scrollTo(0,700)")
+    b.wait(top + "===56", 5)
+    ok("the bar goes away while one reads on, and comes back", True)
+    # the pen: writing starts where one reads
+    b.tap("#pen")
+    b.wait("!!document.querySelector('#p .ed textarea')&&document.activeElement===document.querySelector('#p .ed textarea')", 5)
+    y = b.js("(function(){var r=document.querySelector('#p .ed').getBoundingClientRect();return[r.top,r.bottom]})()")
+    ok("the pen opens the piece that is being read", y[0] < 915 * .3 + 40 and y[1] > 915 * .3 - 40, y)
+    same("and says so", b.js("document.getElementById('pen').getAttribute('aria-pressed')"), "true")
+    b.type("Now: ")
+    b.wait("!document.getElementById('sv').hidden", 5)
+    same("there is something to save", text(b, "#wf"), "\u2022 two.tex")
+    b.tap("#t")
+    b.wait("document.body.classList.contains('talking')")
+    b.tap("#t")
+    b.wait("!document.body.classList.contains('talking')&&!document.getElementById('pen').disabled", 5)
+    b.tap("#pen")
+    b.wait("!!document.querySelector('#p .ed textarea')", 5)
+    b.tap("#pen")
+    ok("the pen ends it", not visible(b, "#kit") and b.js("document.getElementById('pen').getAttribute('aria-pressed')") == "false")
+    s.wait(lambda: "Now: " in s.text(), 5, "for the terminal")
+    b.tap("#sv")
+    s.wait(lambda: "Now: " in s.read("lake/two.tex"), 5, "for the file")
+    b.wait("document.getElementById('sv').hidden", 5)
+    # beside the settings a tap only closes them
+    b.js("scrollTo(0,0)")
+    b.wait(top + "===56", 5)
+    b.tap("#z")
+    b.wait("document.body.classList.contains('sizing')")
+    b.click(200, 120)
+    ok("a tap beside the settings closes them, and nothing more", b.js("!document.body.classList.contains('sizing')&&!document.querySelector('#p .ed')"))
+    time.sleep(.3)
+    b.tap("#z")
+    b.tap("#bf")
+    ok("one sheet gives way to another", not b.js("document.body.classList.contains('sizing')") and visible(b, "#fb"))
+    b.key("Escape")
+    # wider, there is room for the words
+    b.screen(820, 1180, True)
+    b.wait("document.getElementById('wo').getBoundingClientRect().width>0", 5)
+    ok("the words are counted where there is room", " words" in text(b, "#wo"), text(b, "#wo"))
+    e, p = b.js("[document.getElementById('end'),document.getElementById('p')].map(function(e){return e.getBoundingClientRect().width})")
+    ok("the parts before and after are as wide as the text", abs(e - p) < 2, (e, p))
+    same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+
+EARS = """window.webkitSpeechRecognition=function(){};webkitSpeechRecognition.prototype={start:function(){},stop:function(){},abort:function(){}};
+Object.defineProperty(navigator,'languages',{get:function(){return['en-GB','pl-PL']}})"""
+TWO = "<old>old and slow</old><new>old, and slow</new>\n<old>did not wave.</old><new>did not wave.\n\nIt was cold.</new> Two small changes, and the evening is a little colder than it was."
+
+
+def part_card():
+    """The Talk card in each of its states, on screens of every kind, also with the keyboard up."""
+    s, b = start()
+    b("Page.addScriptToEvaluateOnNewDocument", source=EARS)
+    for w, h in ((320, 640), (344, 480), (412, 915), (740, 360), (740, 200), (820, 1180), (1280, 800)):
+        b.screen(w, h, w < 1000)
+        b.go("about:blank")
+        b.go(s.url)
+        b.wait("document.querySelectorAll('#p>p').length>1&&document.querySelectorAll('#end button').length>0", 20)
+        at = f"at {w} by {h}"
+        b.tap("#t")
+        b.wait("document.body.classList.contains('talking')")
+        same("empty " + at, b.js(SEEN % "'#k'"), [])
+        if h > 300:
+            y = b.js("document.querySelector('#k>div').getBoundingClientRect().top")
+            ok("the text is still to be seen " + at, y > 56 + (40 if w > h else 100), y)
+        mark(b, "The boat was old and slow, and nobody on it said anything")
+        b.wait("!document.getElementById('km').hidden", 5)
+        same("about some words " + at, b.js(SEEN % "'#k'"), [])
+        Parrot.hold, Parrot.says[:] = True, [TWO]
+        talk(b, "make it colder")
+        b.wait("document.getElementById('go').getAttribute('aria-label')==='Stop'", 5)
+        same("waiting " + at, (b.js(SEEN % "'#k'"), text(b, "#r"), visible(b, "#ok")), ([], "\u2026", False))
+        Parrot.hold = False
+        b.wait("!document.getElementById('ok').disabled", 10)
+        b.js("document.querySelector('#k>div').scrollTop=0")
+        same("an answer to decide on " + at, (b.js(SEEN % "'#k'"), text(b, "#kc"), text(b, "#no span")), ([], "1 of 2", "Go back"))
+        r = b.js("(function(){var a=document.getElementById('no').getBoundingClientRect(),b=document.getElementById('ok').getBoundingClientRect(),c=document.getElementById('f').getBoundingClientRect();return[Math.abs(a.top-b.top)<1,a.right<=b.left,c.top>=b.bottom||c.left>=b.right]})()")
+        same("the two choices side by side, and apart from the question " + at, r, [True, True, True])
+        if h > 300:
+            r = b.js("(function(){var e=document.querySelector('#p>.view').getBoundingClientRect();return[e.top>=56,e.top<document.querySelector('#k>div').getBoundingClientRect().top]})()")
+            same("the change can be seen " + at, r, [True, True])
+        b.js("document.querySelector('#k>div').scrollTop=9999")
+        b.tap("#m")
+        b.wait("document.querySelector('#m span').textContent==='Listening'", 5)
+        same("by voice " + at, b.js(SEEN % "'#k'"), [])
+        ok("with the language and the microphone " + at, visible(b, "#y") and visible(b, "#u"))
+        b.tap("#u")
+        same("the microphone off " + at, text(b, "#m span"), "Mic off")
+        b.tap("#u")
+        b.tap("#m")
+        b.js("document.querySelector('#k>div').scrollTop=0")
+        b.tap("#no")
+        b.wait("!document.body.classList.contains('talking')", 5)
+    same("the text is as it was", s.text(), ONE)
+    # beside the panel
+    b.tap("#bs")
+    time.sleep(.35)
+    b.tap("#pin")
+    b.tap("#t")
+    b.wait("document.body.classList.contains('talking')")
+    same("beside the panel", (b.js(SEEN % "'#k'"), b.js("document.querySelector('#k>div').getBoundingClientRect().left>=330")), ([], True))
+    b.tap("#t")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+    def nobody(t):
+        before(t)
+        t.programs, t.models = (lambda: []), (lambda old=False: [])
+    s, b = start(prepare=nobody)
+    b.tap("#t")
+    b.wait("document.body.classList.contains('talking')")
+    same("with neither program installed, it says what is missing", (visible(b, "#f"), text(b, "#r"), b.js(SEEN % "'#k'")), (False, "To talk about this text, install Claude Code or Codex on this computer.", []))
+    b.tap("#no")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    same("no mistakes in the page, alone", b.errors, [])
     b.close(), s.close()
 
 
@@ -516,6 +677,9 @@ def part_talk():
     b.tap("#t")
     b.wait("document.body.classList.contains('talking')")
     ok("without a mark it is about the whole text", "whole text" in text(b, "#r"), text(b, "#r"))
+    p = b.at("#pen")
+    b.click(p["x"], p["y"])
+    ok("the pen waits meanwhile", b.js("document.getElementById('pen').disabled&&!document.querySelector('#p .ed')"))
     Parrot.says[:] = ["<old>old and slow</old><new>old, and slow</new>\n<old>did not wave.</old><new>did not wave.\n\nIt was cold.</new> Two small changes."]
     talk(b, "make it colder")
     b.wait("document.getElementById('ok').disabled===false", 10)
@@ -564,8 +728,9 @@ def part_talk():
     time.sleep(.3)
     mark(b, "old and slow")
     b.wait("document.body.classList.contains('marked')", 5)
-    b.tap("#t")
+    b.tap("#pill")
     b.wait("document.body.classList.contains('talking')")
+    ok("it is about the passage", "this passage" in text(b, "#r") and not visible(b, "#pill"), text(b, "#r"))
     Parrot.says[:] = ["<text>rotten and slower</text> Worse."]
     talk(b, "worse")
     b.wait("document.getElementById('ok').disabled===false", 10)
@@ -581,7 +746,50 @@ def part_talk():
     s.screen.press("c-g")  # the terminal does something of its own
     s.screen.press("esc")
     ok("talking goes on", b.js("document.body.classList.contains('talking')"))
+    # not waiting for the answer
+    now = s.text()
+    Parrot.hold, Parrot.says[:] = True, ["<old>rotten</old><new>fine</new> Better."]
+    talk(b, "better")
+    b.wait("document.getElementById('go').getAttribute('aria-label')==='Stop'", 5)
+    b.tap("#go")
+    same("an answer can be stopped", (text(b, "#r"), b.js("document.getElementById('go').className"), visible(b, "#ok")), ("Stopped.", "idle", False))
+    time.sleep(.2)
+    Parrot.hold, Parrot.says[:] = False, ["<old>rotten</old><new>fine</new> Fine now."]
+    talk(b, "fine, please")
+    b.wait("document.getElementById('r').textContent==='Fine now.'", 10)
+    ok("and the next one comes", visible(b, "#ok"))
+    # the settings over it, and Android's Back: first the settings go, then the talk
+    b.tap("#z")
+    b.wait("document.body.classList.contains('sizing')")
+    ok("no new conversation in the middle of one", b.js("document.getElementById('lz').disabled&&document.getElementById('lk').disabled"))
+    b.js("history.back()")
+    b.wait("!document.body.classList.contains('sizing')", 5)
+    ok("the talk is still there", b.js("document.body.classList.contains('talking')"))
+    time.sleep(.3)
+    b.tap("#bf")
+    b.type("lake")
+    ok("one can look for words while talking", text(b, "#fn").startswith("1 of "), text(b, "#fn"))
+    b.key("Escape")
+    ok("Escape closes only that", b.js("document.getElementById('fb').hidden&&document.body.classList.contains('talking')"))
+    time.sleep(.3)
+    b.js("history.back()")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    ok("Back leaves the text as it was, and the page open", s.text() == now and b.js("location.href") == s.url and "Your text is as it was" in text(b, "#n"), text(b, "#n"))
+    # while writing: the piece that is open
+    b.tap("#p>p")
+    b.wait("!!document.querySelector('#p .ed textarea')")
+    tool(b, "a")
+    b.wait("document.body.classList.contains('talking')")
+    ok("from the tools it is about the open piece, and the tools are away", b.js("!!document.querySelector('#p .ed.talk')") and not visible(b, "#kit"))
+    b.tap("#bs")
+    b.wait("document.body.classList.contains('panel')", 5)
+    ok("the panel over it does not end it", b.js("!!document.querySelector('#p .ed.talk')"))
+    time.sleep(.35)
+    b.tap("#sx")
+    time.sleep(.35)
     b.tap("#no")
+    b.wait("!document.querySelector('#p .ed')", 5)
+    same("nothing was changed", s.text(), now)
     same("no mistakes in the page", b.errors, [])
     b.close(), s.close()
 
