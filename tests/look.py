@@ -584,6 +584,9 @@ def part_keys():
 def part_looks():
     s, b = start(dark=True)
     b.wait("document.querySelectorAll('#p img').length>1", 40)
+    off = b.js("""(function(){var i=document.querySelector('#p p img'),m=document.createElement('span');m.style.cssText='display:inline-block;width:0;height:0';i.parentNode.insertBefore(m,i);
+      var y=m.getBoundingClientRect().bottom,r=i.getBoundingClientRect(),s=getComputedStyle(i);m.remove();return(r.bottom+parseFloat(s.marginBottom)-y)/parseFloat(s.fontSize)})()""")
+    ok("a formula stands on the line of the text", abs(off) < .05, f"{off:.3f} em below it")
     bg = "getComputedStyle(document.documentElement).backgroundColor"
     same("as the PDF, also on a dark device", b.js(bg), "rgb(255, 255, 255)")
     b.tap("#z")

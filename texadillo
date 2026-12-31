@@ -1985,7 +1985,8 @@ class Leaf:
         if not inline:
             style += f";aspect-ratio:{r['w'] + 2 * p:.3f}/{r['h'] + r['d'] + 2 * p:.3f}"
         else:
-            style += f";height:{r['h'] + r['d'] + 2 * p:.3f}em;vertical-align:{-r['d'] - p:.3f}em;margin:{-p:.3f}em"
+            # the margin takes the picture's white edge away again, so its lower side is as deep as the formula
+            style += f";height:{r['h'] + r['d'] + 2 * p:.3f}em;vertical-align:{-r['d']:.3f}em;margin:{-p:.3f}em"
         return f'<img src="pic/{r["src"]}" style="{style}" decoding=sync alt="">'
 
     def prose(self, segs):
