@@ -32,7 +32,7 @@ texadillo              go on where you stopped
 texadillo FILE.tex     open a file (or a folder)
 texadillo write [FILE] open it, and the page to write on, at once
 texadillo pdf [FILE]   make the PDF, and say plainly what went wrong if it fails
-texadillo new "Title"  start a new paper in the library folder
+texadillo new "Title"  start a paper (without a terminal, print its path and exit)
 texadillo settings     choose the model to talk with, colours, folders
 texadillo --help       every command and key
 ```
@@ -64,7 +64,9 @@ Settings (^L) are kept in `~/.config/texadillo/config`. Until version 0.11 the p
 
 Git needs `git` installed. It works with your own git settings, name and keys, and reaches your server only when you pull, push, or type a command that does. If it needs a password or a passphrase, pull or push once with ^D in the terminal, where git can ask you.
 
-Talk needs `claude` (Claude Code) or `codex` installed and signed in; choose the program and the model in Settings. When you ask for something, Texadillo sends that company your words, the passage, the document's title and a little of the text on either side; if nothing is marked, the whole file that is open, without what you have hidden and without lines that are comments. Talk sends nothing otherwise. The agents are started without tools, and only the passage, or that file, can change. Voice uses the browser's own speech recognition and voices, which may send the sound and the words read out to the browser's maker. Chrome has both; Firefox has no speech recognition, so the button is not shown there. The microphone is off when you turn it off, while Texadillo speaks, after three silences, and when you leave the page. Your keyboard's dictation works too. Claude Code and Codex keep the conversations in their own folders on this device, as they do with every other; Texadillo notes only which one belongs to which document.
+Talk needs `claude` (Claude Code) or `codex` installed and signed in. Choose the program and model in Settings. When you ask for something, Anthropic or OpenAI receives your request, the document title, your selection and some nearby text. With nothing selected, Talk sends the body of the open file and may include the chapter name. From 0.14.1, Talk leaves out the preamble, hidden notes and full comment lines. Inline comments can still be sent. If Talk cannot locate a selection, it stops so you can select the passage again. **Update before using Talk in 0.14.0.** That version can send hidden text or the entire file even when you select a passage.
+
+The agents start without tools. Claude Code and Codex keep conversations in their own folders on this device. Texadillo remembers which conversation belongs to each document. Voice uses the browser's speech recognition and voices, which may send audio and the words read aloud to the browser's provider. The microphone switches off when you turn it off, while Texadillo speaks, after three silences and when you leave the page. Your keyboard's dictation works too.
 
 ## Phones, foldables and tablets
 
@@ -82,8 +84,8 @@ and in Ubuntu, where this logs you in as root, as `apt` needs:
 
 ```
 apt update &&
-apt install -y git python3 latexmk poppler-utils \
-  texlive-latex-extra texlive-science \
+apt install -y git python3 latexmk poppler-utils lmodern \
+  texlive-latex-extra texlive-latex-recommended texlive-science \
   texlive-fonts-recommended &&
 git clone https://github.com/mkarpowi/texadillo \
   ~/texadillo &&
@@ -98,9 +100,13 @@ If something looks wrong on a screen, `~/.local/state/texadillo/screens.json` an
 
 ```
 python3 tests/files.py       # files, search, and the text in them; no browser needed
+python3 tests/storage.py     # save failures, draft recovery and undo
+python3 tests/passages.py    # passage privacy and concurrent edits
+python3 tests/preview.py     # LaTeX preview cache, retries and cancellation
 python3 tests/terminal.py    # the program in a terminal
 python3 tests/git.py [commit|pull|merge|run|wait|keys]   # git, with a folder in the place of the server
-CHROME=/path/to/chrome-headless-shell python3 tests/look.py [panel|git|write|draw|code|keys|looks|bar|sizes|card|talk]   # the page in a real browser
+CHROME=/path/to/chrome-headless-shell python3 tests/look.py [panel|git|write|draw|code|keys|looks|bar|sizes|card|talk|passages]
+CHROME=/path/to/chrome-headless-shell python3 tests/site.py   # the public website
 ```
 
 They use a made-up library in a temporary folder, and never your settings, documents, git settings or browser. In `look.py` a stand-in answers for Claude, so nothing is sent; `write` and `draw` run LaTeX. On a phone, run one part at a time: Android stops apps that have too many programs open. [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) has a `chrome-headless-shell`.

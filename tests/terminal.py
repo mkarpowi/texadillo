@@ -25,8 +25,21 @@ run = lambda *a: subprocess.run([sys.executable, PROGRAM, *a], env=env, capture_
 ok("--version", re.fullmatch(r"texadillo \d+\.\d+\.\d+\n", run("--version").stdout))
 ok("--help", "side panel" in run("--help").stdout, run("--help").stdout)
 r = run("new", "The Lake")
+ok("without a terminal new prints the created path", r.returncode == 0 and not r.stderr and
+   r.stdout.strip() == work + "/library/The-Lake/The-Lake.tex" and os.path.isfile(r.stdout.strip()), r)
 r2 = run("new", "The Lake")
 ok("a title that is taken", r2.returncode and "already there" in r2.stderr and "Traceback" not in r2.stderr, r2.stderr)
+subprocess.run(["git", "config", "--global", "user.name", r"TITLE & A^2 ~ B\C"], env=env, check=True)
+r = run("new", r"The AUTHOR of A^2 ~ B\C & 50% {#$}_")
+paper = r.stdout.strip()
+source = open(paper).read() if not r.returncode else ""
+ok("title and author are literal, including placeholder words",
+   r"\title{The AUTHOR of A\textasciicircum{}2 \textasciitilde{} B\textbackslash{}C \& 50\% \{\#\$\}\_}" in source and
+   r"\author{TITLE \& A\textasciicircum{}2 \textasciitilde{} B\textbackslash{}C}" in source, r)
+if source:
+    pdf = run("pdf", paper)
+    ok("the escaped starter paper compiles", not pdf.returncode and os.path.isfile(paper[:-4] + ".pdf"), pdf)
+subprocess.run(["git", "config", "--global", "user.name", "A. Writer"], env=env, check=True)
 subprocess.run(["git", "init", "-q", "--bare", "-b", "main", work + "/server.git"], env=env, check=True)
 with open(work + "/ssh", "w") as f:  # like ssh with a key that has a passphrase: without a terminal there is nobody to ask
     f.write("""#!/bin/sh
@@ -72,7 +85,7 @@ time.sleep(.3)
 ok("a question before work is lost", see("throw away work", b"another\rclean -fd\r") and os.path.exists(work + "/library/lake/one.tex"))
 ok("which can be answered with no", see("Another git command", b"\x1b"))
 time.sleep(.3)
-ok("a commit", see("Commit 6 files", b"commit\r") and see("What changed", b"\r") and see("Committed 6 files: The lake", b"The lake\r", 20))
+ok("a commit", see("Commit 4 files", b"commit\r") and see("What changed", b"\r") and see("Committed 4 files: The lake", b"The lake\r", 20))
 time.sleep(.3)
 ok("the earlier commits", see(r"The lake +\d+ \w+", b"earlier\r"))
 time.sleep(.2)

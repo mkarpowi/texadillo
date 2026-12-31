@@ -143,8 +143,8 @@ proot-distro install ubuntu &amp;&amp;
 proot-distro login ubuntu</code></pre></li>
               <li>In Ubuntu, install LaTeX and Texadillo.
                 <pre><code>apt update &amp;&amp;
-apt install -y git python3 latexmk poppler-utils \
-  texlive-latex-extra texlive-science \
+apt install -y git python3 latexmk poppler-utils lmodern \
+  texlive-latex-extra texlive-latex-recommended texlive-science \
   texlive-fonts-recommended &amp;&amp;
 git clone https://github.com/mkarpowi/texadillo \
   ~/texadillo &amp;&amp;
@@ -181,7 +181,8 @@ ln -s ~/texadillo/texadillo /usr/local/bin/</code></pre></li>
         </details>
         <details id="sent">
           <summary>What does Talk send?</summary>
-          <p>Talk requires a separate installation of Claude Code or Codex and a signed-in account. When you ask for a change, Anthropic or OpenAI receives your request, the selected passage, the document title and some surrounding text. If you select nothing, Talk sends the entire open file, excluding comment lines and hidden notes.</p>
+          <p>Talk needs Claude Code or Codex and a signed-in account. Anthropic or OpenAI receives your request, the document title, your selection and some nearby text. With nothing selected, Talk sends the body of the open file and may include the chapter name.</p>
+          <p>From version 0.14.1, Talk leaves out the preamble, hidden notes and full comment lines. Inline comments can still be sent. <strong>Using 0.14.0?</strong> Update before using Talk. That version can send hidden text or the whole file even when you select a passage.</p>
           <p>Voice may send audio and the text read aloud to your browser’s provider. You can turn Talk off in Settings.</p>
         </details>
         <details>

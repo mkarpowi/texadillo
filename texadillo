@@ -6,7 +6,7 @@
   texadillo write [FILE] open it, and the page to write on, at once
   texadillo pdf [FILE]   make the PDF, and say plainly what went wrong if it fails
   texadillo view [FILE]  make the PDF and open it in the PDF viewer
-  texadillo new "Title"  start a new paper in the library folder
+  texadillo new "Title"  start a paper (without a terminal, print its path and exit)
   texadillo settings     choose the model to talk with, colours, folders
 
 In the editor
@@ -55,14 +55,14 @@ On the page (^R)
   ^F  find     ^O  find in all files          ^+ ^-  size     Alt+Left, Alt+Right  width
   ^I  \\emph{...}   ^B  \\textbf{...}           ^Z  undo      Alt+Up, Alt+Down  chapter before, after
 """
-import bisect, codecs, collections, configparser, difflib, fcntl, functools, glob, hashlib, json, os
-import re, select, shutil, signal, subprocess, sys, termios, threading, time, tty, unicodedata, uuid
+import bisect, codecs, collections, configparser, difflib, errno, fcntl, functools, glob, hashlib, json, os
+import re, select, shutil, signal, subprocess, sys, tempfile, termios, threading, time, tty, unicodedata, uuid
 
 HOME = os.path.expanduser("~")
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "texadillo", "config")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texadillo")
 TERMUX = "/data/data/com.termux/files/usr"
-VERSION = "0.14.0"
+VERSION = "0.14.1"
 
 DEFAULTS = """\
 # All of this can be changed inside Texadillo: press ^L.
@@ -243,7 +243,7 @@ class Fold:
         self.lines, self.silent = lines, silent
 
 
-def make_view(lines, cfg, full, head=False):
+def make_view(lines, cfg, full, head=False, fallback=True):
     """Split a file into editable lines (str) and hidden blocks (Fold)."""
     if full:
         return list(lines)
@@ -267,11 +267,14 @@ def make_view(lines, cfg, full, head=False):
         if m and (m[1] in VERBATIM or m[1] in cfg.envs):
             depth, close = 0, None
             for j in range(i, end):
-                depth += lines[j].count("\\begin{%s}" % m[1]) if m[1] not in VERBATIM or j == i else 0
-                depth -= lines[j].count("\\end{%s}" % m[1])
+                line = lines[j] if m[1] in VERBATIM else uncomment(lines[j])
+                depth += line.count("\\begin{%s}" % m[1]) if m[1] not in VERBATIM or j == i else 0
+                depth -= line.count("\\end{%s}" % m[1])
                 if depth <= 0:
                     close = j
                     break
+            if not fallback and close is None and m[1] in cfg.envs:
+                close = end - 1  # an unfinished hidden note still stays out of Talk
             if close is not None:
                 if m[1] in cfg.envs:
                     runs.append([i, close + 1])
@@ -303,7 +306,7 @@ def make_view(lines, cfg, full, head=False):
     items += lines[at:end]
     if end < n:
         items.append(Fold(lines[end:], True))
-    if not any(isinstance(x, str) for x in items):
+    if fallback and not any(isinstance(x, str) for x in items):
         return list(lines)  # nothing but LaTeX here, so show it
     return items
 
@@ -938,7 +941,10 @@ def doc_title(path, text):
     first = next((t for _, t, _ in headings(text) if t), None)
     m = re.search(r"^[^%\n]*\\title\s*(?=\{)", text, re.M)
     if m:
-        first = plain(text[m.end() + 1:closing(text, m.end()) - 1].replace("\n", " ").replace("\\\\", " "))
+        # An unfinished title must never include the rest of the file in Talk's context.
+        end = closing(text + "\n", m.end())
+        if end <= len(text):
+            first = plain(text[m.end() + 1:end - 1].replace("\n", " ").replace("\\\\", " "))
     return first or os.path.basename(path)
 
 
@@ -1082,12 +1088,34 @@ def open_pdf(pdf):
 
 # ---------------------------------------------------------------- the text
 
+def replace_bytes(path, data):
+    """Keep the original until the entire new file has been written and synced beside it."""
+    tmp = tempfile.NamedTemporaryFile(dir=os.path.dirname(path), prefix=".texadillo-", delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        try:
+            shutil.copymode(path, tmp.name)
+        except (FileNotFoundError, PermissionError):  # new file, or shared storage without chmod
+            pass
+        os.replace(tmp.name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
+        raise
+
+
 class Buffer:
     def __init__(self, path, cfg):
         self.path, self.cfg = path, cfg
         self.full, self.row, self.col, self.anchor, self.goal = False, 0, 0, None, None
         self.undos, self.redos, self.kind, self.version, self.top = [], [], None, 0, 0
         self.cache, self.laid, self.labels = {}, (None, None), {}
+        self.has_draft = False
         self.load()
         self.row = self.near(self.start())
         while self.row + 1 < len(self.items) and not self.line.strip() and isinstance(self.items[self.row + 1], str):
@@ -1137,26 +1165,8 @@ class Buffer:
         return self.memo("title", lambda: doc_title(self.path, "\n".join(self.lines())))
 
     def write(self):
-        data, tmp = self.data(), self.path + ".texadillo~"
-        try:
-            with open(tmp, "wb") as f:
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
-            try:
-                shutil.copymode(self.path, tmp)
-            except OSError:
-                pass
-            os.replace(tmp, self.path)
-        except OSError:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            with open(self.path, "wb") as f:  # e.g. a folder where new files are not allowed
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
+        data = self.data()
+        replace_bytes(self.path, data)
         self.disk, self.mtime = data, os.stat(self.path).st_mtime_ns
         self.kind = None
 
@@ -1610,22 +1620,65 @@ class Press:
 """
     FACES = ("", "\\itshape", "\\bfseries", "\\bfseries\\itshape")
 
-    def __init__(self, root, changed):
+    @staticmethod
+    def stamp(path):
+        try:
+            s = os.stat(path)
+            return s.st_mtime_ns, s.st_ctime_ns, s.st_size, s.st_ino
+        except OSError:
+            return None
+
+    @classmethod
+    def sources(cls, root):
+        """The preamble and its local inputs. Watch missing files too, so fixing a failed import wakes the preview."""
+        base, read, watch = os.path.dirname(root), {}, {}
+        todo = [root]
+        while todo:
+            path = todo.pop()
+            if path in read:
+                continue
+            watch[path] = cls.stamp(path)
+            if path != root and (not watch[path] or not os.path.isfile(path)):
+                continue
+            read[path] = preamble(path) if path == root else slurp(path)
+            body = "\n".join(map(uncomment, read[path].split("\n")))
+            for name in INPUT.findall(body) + re.findall(r"\\input\s+([^\s{}]+)", body):
+                for d in (base, os.path.dirname(path)):
+                    f = os.path.normpath(os.path.join(d, name.strip()))
+                    for p in (f, f + ".tex"):
+                        watch[p] = cls.stamp(p)
+                        if os.path.isfile(p):
+                            todo.append(p)
+                            break
+                    else:
+                        continue
+                    break
+            for cmd, names in re.findall(r"\\(usepackage|RequirePackage|documentclass|LoadClass)\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}", body):
+                ext = ".sty" if cmd in ("usepackage", "RequirePackage") else ".cls"
+                todo.extend(os.path.normpath(os.path.join(base, name.strip() + ext)) for name in names.split(","))
+        return read, watch
+
+    def touched(self):
+        return any(self.stamp(path) != stamp for path, stamp in self.watch.items())
+
+    def __init__(self, root, changed, sources=None):
         self.root, self.changed, self.base = root, changed, os.path.dirname(root)
         self.dir = os.path.join(STATE, "page")
         os.makedirs(self.dir, exist_ok=True)
         self.have, self.want, self.more, self.busy = {}, {}, threading.Condition(), False
-        self.head = preamble(root)
-        styles = "".join(slurp(f) for f in sorted(glob.glob(glob.escape(self.base) + "/*.sty")))
-        self.id = hashlib.sha1((self.SHIP + self.head + styles).encode("utf-8", "surrogateescape")).hexdigest()
+        self.pending, self.stopped, self.process, self.failure = set(), threading.Event(), None, ""
+        self.read, self.watch = sources or self.sources(root)
+        self.head = self.read[root]
+        self.id = hashlib.sha1((self.SHIP + json.dumps([root, self.read], sort_keys=True)).encode()).hexdigest()
         self.paper = paper(os.path.splitext(root)[0] + ".pdf")
         self.capital, self.reason = "capitalise" in self.head, {}
-        self.tikz = bool(re.search(r"\\usepackage\s*(?:\[[^\]]*\])?\{[^}]*(?:tikz|pgfplots)", "\n".join(map(uncomment, "\n".join(
-            [self.head, styles.replace("RequirePackage", "usepackage")] + [slurp(f) for n in INPUT.findall(self.head) for f in [meant(n, self.base, root)] if f]).split("\n")))))
+        body = "\n".join(map(uncomment, "\n".join(self.read.values()).split("\n")))
+        self.tikz = bool(re.search(r"\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\])?\{[^}]*(?:tikz|pgfplots)", body))
         self.fonts = [self.get("font", f) for f in self.FACES]
         self.get("colour", "")
         self.get("head", HEADING)
-        threading.Thread(target=self.run, daemon=True).start()
+        self.worker = threading.Thread(target=self.run, daemon=True)
+        self.worker.start()
 
     def get(self, kind, src):
         """The picture as a dict; None while it is being made; False if LaTeX could not."""
@@ -1642,9 +1695,17 @@ class Press:
                 if not self.sound(src):
                     return False
                 with self.more:
-                    self.want[key] = (kind, src)
-                    self.more.notify()
-                try:  # the preamble or the file changed: the picture from before serves until the new one is there
+                    if self.stopped.is_set():
+                        return False
+                    if self.failure:
+                        self.reason[kind, src] = self.failure
+                        return False
+                    if key in self.have:
+                        return self.have[key]
+                    if key not in self.pending:
+                        self.want[key] = (kind, src)
+                        self.more.notify()
+                try:  # a graphic changed: the picture from before serves until the new one is there
                     with open(os.path.join(self.dir, "was-" + self.name(kind, src))) as f:
                         return json.load(f) if kind in ("line", "wide") else None
                 except (OSError, ValueError):
@@ -1652,7 +1713,7 @@ class Press:
         return self.have[key]
 
     def name(self, kind, src):
-        return hashlib.sha1(f"{self.root}\0{kind}\0{src}".encode("utf-8", "surrogateescape")).hexdigest()[:20] + ".json"
+        return hashlib.sha1(f"{self.id}\0{kind}\0{src}".encode("utf-8", "surrogateescape")).hexdigest()[:20] + ".json"
 
     @staticmethod
     def sound(s):
@@ -1660,22 +1721,56 @@ class Press:
         t = re.sub(r"\\.", "", s, flags=re.S)
         return t.count("{") == t.count("}") and sorted(re.findall(r"\\begin\{(.*?)\}", s)) == sorted(re.findall(r"\\end\{(.*?)\}", s))
 
+    def stop(self):
+        with self.more:
+            self.stopped.set()
+            self.want.clear()
+            if self.process:
+                self.process.kill()
+            self.more.notify_all()
+
     def run(self):
+        with tempfile.TemporaryDirectory(dir=self.dir) as self.work:
+            self.batches()
+
+    def batches(self):
         while True:
             with self.more:
-                while not self.want:
-                    self.more.wait()
-            time.sleep(0.25)  # let the typing settle
+                self.more.wait_for(lambda: self.want or self.stopped.is_set())
+            if self.stopped.wait(0.25):  # let the typing settle
+                return
             with self.more:
                 jobs, self.want, self.busy = self.want, {}, True
+                self.pending = set(jobs)
             try:
                 self.typeset(list(jobs.items()))
             except Exception as e:  # the page must never disturb the editor
-                for k in jobs:
+                for k, job in jobs.items():
                     self.have.setdefault(k, False)
+                    self.reason.setdefault(job, str(e))
                 self.trouble = str(e)
-            self.busy = False
-            self.changed()
+            with self.more:
+                self.pending.clear()
+                self.busy = False
+                if self.stopped.is_set():
+                    return
+                self.changed()
+
+    def latex(self, command, told):
+        """Keep the editor responsive when switching away from a slow preamble."""
+        with self.more:
+            if self.stopped.is_set():
+                return
+            self.process = subprocess.Popen(command, **told)
+        try:
+            self.process.wait(timeout=180)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+            raise
+        finally:
+            with self.more:
+                self.process = None
 
     plain = False
 
@@ -1698,18 +1793,19 @@ class Press:
             os.unlink(old)
         with open(os.path.join(work, name + ".tex"), "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(self.head + "\n\\dump\n")
-        subprocess.run(["pdflatex", "-ini", "-recorder", "-interaction=nonstopmode", "-jobname=" + name, "&pdflatex", name + ".tex"], timeout=180, **told)
+        self.latex(["pdflatex", "-ini", "-recorder", "-interaction=nonstopmode", "-jobname=" + name, "&pdflatex", name + ".tex"], told)
         self.plain = not os.path.exists(os.path.join(work, name + ".fmt"))
         return "" if self.plain else name
 
     def typeset(self, jobs, again=True):
-        work = os.path.join(self.dir, "work")
-        os.makedirs(work, exist_ok=True)
+        work = self.work
         flags = latexmk(self.root)
         engine = "lualatex" if "-lualatex" in flags else "xelatex" if "-xelatex" in flags else "pdflatex"
         env = dict(os.environ, TEXINPUTS=f".:{self.base}:" + os.environ.get("TEXINPUTS", ""), max_print_line="2000")
         told = dict(cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         ready = engine == "pdflatex" and self.precompile(work, told)
+        if self.stopped.is_set():
+            return
         tex, starts = ["" if ready else self.head, "\n\\nofiles", self.SHIP], []
         at = "".join(tex).count("\n")
         for n, (_, (kind, src)) in enumerate(jobs):
@@ -1731,13 +1827,18 @@ class Press:
         for old in (pdf, os.path.join(work, "page.log")):  # a run that cannot start must not be taken for the last one
             if os.path.exists(old):
                 os.unlink(old)
-        subprocess.run([engine, "-interaction=nonstopmode"] + (["-fmt=" + ready] if ready else []) + ["page.tex"], timeout=180, **told)
-        if ready and "INKNEXT:0" not in slurp(os.path.join(work, "page.log")):  # a new TeX does not read an old format
+        self.latex([engine, "-interaction=nonstopmode"] + (["-fmt=" + ready] if ready else []) + ["page.tex"], told)
+        if self.stopped.is_set():
+            return
+        if self.touched() and self.sources(self.root)[0] != self.read:
+            return  # the preamble changed during this batch, so its cache key no longer applies
+        log = slurp(os.path.join(work, "page.log"))
+        if ready and "INKNEXT:0" not in log:  # a new TeX does not read an old format
             os.unlink(os.path.join(work, ready + ".fmt"))
             self.plain = True
             return self.typeset(jobs, again)
         at, bad, done, ink, told_of = None, set(), {}, "1A1A1A", {}
-        for l in slurp(os.path.join(work, "page.log")).split("\n"):
+        for l in log.split("\n"):
             if l.startswith("INKCOLOUR:"):
                 ink = colour(l[10:])
             elif l.startswith("INKNEXT:"):
@@ -1753,14 +1854,19 @@ class Press:
             elif l.startswith("INKDONE:"):
                 n, w, h, d, size = l[8:].split(":")
                 done[int(n)] = [float(x.removesuffix("pt")) / float(size) for x in (w, h, d)] + [4 / float(size)]
+        if at is None:  # the preamble failed before any of the pictures were tried
+            self.failure = next((l[2:].strip() for l in log.splitlines() if l.startswith("! ")), "LaTeX could not start the preview")
+            with self.more:
+                for key, job in jobs + list(self.want.items()):
+                    self.have[key], self.reason[job] = False, self.failure
+                self.want.clear()
+            return
         shipped = sorted(done)
+        lost = [job for n, job in enumerate(jobs) if n not in done and n not in bad] if again and len(jobs) > 1 else []
         def picture(job):
             n, (key, (kind, src)) = job
             if n not in done or n in bad or not os.path.exists(pdf):
-                if n not in done and n not in bad and again and len(jobs) > 1:
-                    with self.more:
-                        self.want.setdefault(key, (kind, src))  # lost because of another one: try again
-                else:
+                if n in bad or n in done or not lost:
                     self.have[key] = False
                     if n in told_of:
                         self.reason[kind, src] = (f"Line {told_of[n][1]}: " if told_of[n][1] > 0 else "") + told_of[n][0]
@@ -1783,7 +1889,7 @@ class Press:
                      "bold": bool(re.search(r"Bold|Black|Semibold|Heavy|^CMBX|^CMB\d", name, re.I)),
                      "centre": bool(m and float(m[2]) > 0.25 * float(m[1]))}
             else:
-                name = os.path.join(self.dir, key)
+                name = os.path.join(work, key)
                 subprocess.run(["pdftocairo", "-svg", "-f", page, "-l", page, pdf, name + ".svg"], check=True)
                 ext = ".svg"
                 if os.path.getsize(name + ".svg") > 400000:  # thousands of dots: a fine picture is lighter
@@ -1793,16 +1899,23 @@ class Press:
                     ext = ".png"
                 w, h, d, pad = done[n]
                 r = {"src": key + ext, "w": w, "h": h, "d": d, "pad": pad}
-            with open(os.path.join(self.dir, key + ".json"), "w") as f:
-                json.dump(r, f)
-            self.have[key] = r
-            if kind in ("line", "wide"):
-                with open(os.path.join(self.dir, "was-" + self.name(kind, src)), "w") as f:
-                    json.dump(r, f)
+            with self.more:
+                if self.stopped.is_set():
+                    return
+                if "src" in r:
+                    os.replace(os.path.join(work, r["src"]), os.path.join(self.dir, r["src"]))
+                files = [key + ".json"]
+                if kind in ("line", "wide"):
+                    files.append("was-" + self.name(kind, src))
+                for file in files:
+                    with open(os.path.join(work, file), "w") as f:
+                        json.dump(r, f)
+                    os.replace(os.path.join(work, file), os.path.join(self.dir, file))
+                self.have[key] = r
         left, wrong = collections.deque(enumerate(jobs)), []
 
         def draw():
-            while True:
+            while not self.stopped.is_set():
                 try:
                     job = left.popleft()
                 except IndexError:
@@ -1818,6 +1931,8 @@ class Press:
             t.join()
         if wrong:
             raise wrong[0]
+        if lost and not self.stopped.is_set():
+            self.typeset(lost, False)  # one more chance for pictures lost to another's error
 
 
 class Leaf:
@@ -2429,16 +2544,17 @@ function keys(g,ev){
   W.setTimeout(function(){if(ed===g&&t.selectionStart===a&&t.selectionEnd===a)go(g,d)},0)}}
 
 // ---- from a place on the page to its place in the LaTeX
-function letters(s){return s.replace(/[^0-9A-Za-z\u00c0-\u024f\u0370-\u03ff]/g,'')}
-function spot(before,whole,src){
+function letters(s){return s.replace(/[^\p{L}\p{M}\p{N}]/gu,'')}
+function spot(before,whole,src,marked){
  var b=letters(before),tail=b.slice(-14),L='',M=[],i,c,aim,best=-1,at,extra;
- if(!b)return 0;if(before.length>=whole.length)return src.length;
+ if(whole===src)return before.length;
+ if(!before)return 0;if(before.length>=whole.length)return src.length;if(!b)return marked?-1:0;
  for(i=0;i<src.length;i++){c=letters(src.charAt(i));if(c){L+=c;M.push(i)}}
  aim=b.length/letters(whole).length*L.length;
  for(;tail&&best<0;tail=tail.slice(1))
   for(i=L.indexOf(tail);i>=0;i=L.indexOf(tail,i+1))if(best<0||Math.abs(i+tail.length-aim)<Math.abs(best-aim))best=i+tail.length;
- if(best<0)return 0;
- at=M[best-1]+1;extra=/[^0-9A-Za-z\u00c0-\u024f\u0370-\u03ff]*$/.exec(before)[0].length;
+ if(best<0)return marked?-1:0;
+ at=M[best-1]+1;extra=/[^\p{L}\p{M}\p{N}]*$/u.exec(before)[0].length;
  while(extra-->0&&at<src.length&&!letters(src.charAt(at))&&src.charAt(at)!=='\\'&&src.charAt(at)!=='$')at++;
  return at}
 function text(e,node,off){var r=D.createRange();r.setStart(e,0);r.setEnd(node,off);return r.toString()}
@@ -2549,14 +2665,16 @@ function side(){
 function seek(){var q=$('sq').value.trim(),n=++seeking;found=null;W.clearTimeout(wait1);side();$('list').scrollTop=0;
  if(q.length>1)wait1=W.setTimeout(function(){get('search?'+encodeURIComponent(q),function(d){if(n===seeking){found=d;side()}})},220)}
 // ---- git: what changed, commits, pull and push. A long one has its own line to the program, and does not hold up the writing
-var ver=null,ticks={},working='',looking=0;
+var ver=null,ticks=Object.create(null),working='',looking=0;
 function post(m,f){var x=new XMLHttpRequest();m.who=me;m['do']='git';x.open('POST','do');x.onload=function(){var r;try{r=JSON.parse(x.responseText)}catch(e){r={ok:false,why:'Texadillo did not understand'}}f(r)};
  x.onerror=function(){f({ok:false,why:'Texadillo does not answer'})};x.send(JSON.stringify(m))}
-function gitlook(){var n=++looking;get('git',function(d){if(n!==looking)return;ver=d;gitdraw();if(d.busy&&!working)W.setTimeout(function(){if(n===looking)gitlook()},1500)})}
-function stored(f){stop();(function again(){send({'do':'store'},function(r){if(r.ok)f();else refused(r,again)})})()} // git sees files, so what is written goes there first
+function gitlook(){var n=++looking;get('git',function(d){if(n!==looking)return;
+ if(!ver||d.top!==ver.top||d.branch!==ver.branch)ticks=Object.create(null);
+ ver=d;gitdraw();if(d.busy&&!working)W.setTimeout(function(){if(n===looking)gitlook()},1500)})}
+function stored(f){stop();(function again(){send({'do':'store',git:true},function(r){if(r.ok)f();else refused(r,again)})})()} // git sees files, so what is written goes there first
 function git1(name,m,f){ // name: what it says meanwhile
  if(working||!free1())return;say('');working=name;gitdraw();
- send({'do':'store'},function(r){if(!r.ok){working='';gitdraw();refused(r,function(){git1(name,m,f)});return}
+ send({'do':'store',git:true},function(r){if(!r.ok){working='';gitdraw();refused(r,function(){git1(name,m,f)});return}
   post(m,function(r){working='';if(r.ok){if(r.note)say(r.note);if(f)f(r)}else gitno(name,m,f,r);fetch1()})})}
 function gitno(name,m,f,r){ // it did not go: what can be done about it
  function again(k,v){return function(){var n={},i;for(i in m)n[i]=m[i];n[k]=v;git1(name,n,f)}}
@@ -2567,9 +2685,10 @@ function gitno(name,m,f,r){ // it did not go: what can be done about it
  else if(r.login)say(r.why+'. In the terminal, press Ctrl+D and choose Push or Pull: there it can ask you.',null,true);
  else if(r.pull)say(r.why,[['Pull',pull1]],true);
  else say(r.why,null,true)}
-function pull1(){git1('Pulling',{what:'pull'})}
+function pull1(){git1('Pulling',{what:'pull',target:ver&&[ver.top,ver.branch,ver.up]})}
 function push1(){git1('Pushing',{what:'push'})}
-function chosen1(){return ver&&ver.files?ver.files.filter(function(f){return f.path in ticks?ticks[f.path]:f.on}):[]}
+function checked1(f){return f.path in ticks?ticks[f.path]:f.on}
+function chosen1(){return ver&&ver.files?ver.files.filter(checked1):[]}
 function some(n,w){return n+' '+w+(n===1?'':'s')}
 function gitdraw(){
  var d=ver,b=$('gb'),f=$('gf'),h=$('gh'),at=working||d&&d.busy&&'git is at work: '+d.busy,l,n;if(tab!=='git'){$('gx').hidden=true;$('gv').hidden=true;return}
@@ -2583,11 +2702,10 @@ function gitdraw(){
  $('gpl').textContent='Pull'+(d.behind?' '+d.behind:'');$('gps').textContent='Push'+(d.ahead?' '+d.ahead:'');$('gps').className=d.ahead||!d.up&&!d.first&&d.remotes.length?'on':'';
  $('gpl').hidden=$('gps').hidden=!!at;$('gst').hidden=!at;$('gps').disabled=d.first;$('gk').disabled=!!at||!l.length&&!d.unfinished;$('gk').textContent=l.length?'Commit '+some(l.length,'file'):'Commit';
  f.appendChild(make('p','',d.files.length?'Changed':'Everything is committed.'));
- each(d.files.slice(0,200),function(x){
-  var i=x.path.lastIndexOf('/')+1,r=make('div','it'),t=make('label'),c=make('input'),m=make('button','nm');c.type='checkbox';c.checked=l.indexOf(x)>=0;c.setAttribute('aria-label',x.path+' goes in');
+ each(d.files,function(x){
+  var i=x.path.lastIndexOf('/')+1,r=make('div','it'),t=make('label'),c=make('input'),m=make('button','nm');c.type='checkbox';c.checked=checked1(x);c.setAttribute('aria-label',x.path+' goes in');
   c.addEventListener('change',function(){ticks[x.path]=c.checked;gitdraw()});t.appendChild(c);r.appendChild(t);m.appendChild(make('span','tt',x.path.slice(i)||x.path));m.appendChild(make('small','',x.what+(i&&x.path.slice(i)?' · '+x.path.slice(0,i-1):'')));
   m.addEventListener('click',function(){view1(x.path,{path:x.path})});r.appendChild(m);f.appendChild(r)});
- if(d.files.length>200)f.appendChild(make('p','',(d.files.length-200)+' more are not shown'));
  if(d.log.length){h.appendChild(make('p','','Committed before'));each(d.log,function(x){h.appendChild(row(x.what,when1(x.when)+' · '+x.who,false,function(){view1(x.what,{commit:x.id})}))})}}
 function view1(title,m){m.what='changes';post(m,function(r){if(!r.ok){say(r.why);return}
  var t=paper1(title,'');each(r.parts,function(p){if(p[0]==='f'&&m.path)return;
@@ -2597,7 +2715,7 @@ function paper1(title,c){var t=$('gt');$('gv').querySelector('b').textContent=ti
 at1('gpl',pull1);at1('gps',push1);at1('gst',function(){post({what:'stop'},function(){})});at1('gz',function(){$('gv').hidden=true});
 at1('gk',commit1);$('gm').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)&&!ev.isComposing){ev.preventDefault();commit1()}});$('gm').addEventListener('input',function(){grow($('gm'))});
 function commit1(){var l=chosen1().map(function(f){return f.path});if($('gk').disabled)return;if(!$('gm').value.trim()){say('Say in a few words what changed');$('gm').focus();return}
- git1('Committing',{what:'commit',message:$('gm').value,files:l},function(r){$('gm').value='';grow($('gm'));ticks={};say(r.note,[['Push',push1]])})}
+ git1('Committing',{what:'commit',message:$('gm').value,files:l},function(r){$('gm').value='';grow($('gm'));ticks=Object.create(null);say(r.note,[['Push',push1]])})}
 $('gx').addEventListener('submit',function(ev){ev.preventDefault();var v=$('gi').value.trim();if(!v)return;$('gi').blur();
  git1('Running',{what:'run',text:v},function(r){paper1('git '+v.replace(/^git\s+/,''),'raw').textContent=r.text;$('gi').value=''})});
 // what can be done with a file: a sheet at the foot of the list
@@ -2709,32 +2827,38 @@ function paint(){var g=talk;W.clearTimeout(drawing);drawing=0;if(!g)return;
  if(g.whole){g.parts=g.now===g.was?[]:parts(g);arrange(all1());return}
  g.view.innerHTML=esc(g.pre)+(g.now===g.was&&!g.open?'<b>'+esc(g.was)+'</b>':compare(g.was,g.now,g.open))+esc(g.post)}
 function chosen(){ // the passage that is marked: in the open piece, or on the page
- var s,r,i,j,k,t,a,z,src,n;
- if(ed&&!ed.talk){a=ed.t.selectionStart;z=ed.t.selectionEnd;return{a:a===z?0:a,z:a===z?ed.t.value.length:z,src:ed.t.value,g:ed}}
+ var s,r,i,j,k,t,a,z,src,n,bad={bad:true};
+ if(ed&&!ed.talk){a=ed.t.selectionStart;z=ed.t.selectionEnd;if(a===z&&ed.kind==='s')return null;return{a:a===z?0:a,z:a===z?ed.t.value.length:z,src:ed.t.value,g:ed}}
  s=W.getSelection&&W.getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;
- r=s.getRangeAt(0);i=home(r.startContainer);j=home(r.endContainer);if(i<0||!E[B[i].k].kind)return null;
- t=E[B[i].k];a=spot(text(t.e,r.startContainer,r.startOffset),t.e.textContent,t.src);src=t.src;k=i;
+ r=s.getRangeAt(0);i=home(r.startContainer);j=home(r.endContainer);if(i<0||j<0||!E[B[i].k].kind)return bad;
+ t=E[B[i].k];a=spot(text(t.e,r.startContainer,r.startOffset),t.e.textContent,t.src,true);src=t.src;k=i;
  while(j>k&&B[k+1].glue&&E[B[k+1].k].kind==='p'){n=B[k+1].lo-B[k].hi;src+=new Array(n+1).join('\n');k++;z=src.length;src+=E[B[k].k].src}
- if(k===j){t=E[B[j].k];z=(j>i?z:0)+spot(text(t.e,r.endContainer,r.endOffset),t.e.textContent,t.src)}else z=src.length;
- if(z<=a)return null;
+ if(k!==j)return bad;
+ t=E[B[j].k];n=spot(text(t.e,r.endContainer,r.endOffset),t.e.textContent,t.src,true);z=(j>i?z:0)+n;
+ if(a<0||n<0||z<=a)return bad;
  return{a:a,z:z,src:src,i:i,j:k}}
 function begin(){
- var c=chosen()||picked,g,b,i,x;if(talk||has('alone'))return;if(has('panel'))panel(false);sizing(false);find(false);if(!c||ed&&ed.kind==='s'){entire();return}
+ var c=chosen()||picked,g,b,i,x;if(talk||has('alone'))return;if(has('panel'))panel(false);sizing(false);find(false);if(!c){entire();return}
+ if(c.bad){say('Could not locate those words. Mark a passage in the LaTeX code or clear the selection.');return}
  if(c.g){g=c.g;if(g.bad)return;flush(g)}
  else{b=B[c.i];if(!b||!E[b.k]||E[b.k].e.parentNode!==P)return;stop();g=piece('p',c.src,b.lo,b.k);
   x=E[b.k].e;x.parentNode.replaceChild(g.e,x);for(i=c.i+1;i<=c.j;i++)E[B[i].k].e.remove();
   send({'do':'open',n:g.n,lo:b.lo,old:c.src,kind:'p',at:c.a},function(r){if(!r.ok){g.bad=true;say(r.why)}})}
- x=whole(c.src,c.a,c.z);ed=g;talk=g;g.talk=true;g.pre=c.src.slice(0,x[0]);g.was=g.now=c.src.slice(x[0],x[1]);g.post=c.src.slice(x[1]);
- g.view=D.createElement('div');g.view.className='view';g.e.appendChild(g.view);g.e.classList.add('talk');
- opened();see(g.e)}
+ x=c.g?[c.a,c.z]:whole(c.src,c.a,c.z);ed=g;g.t.readOnly=true;
+ send({'do':'passage',n:g.n,before:c.src.slice(0,x[0]),passage:c.src.slice(x[0],x[1])},function(r){
+  if(ed!==g||talk)return;
+  if(!r.ok){g.t.readOnly=false;if(!c.g)stop();say(r.why);return}
+  talk=g;g.talk=true;g.pre=r.left;g.was=g.now=r.text;g.post=r.right;
+  g.view=D.createElement('div');g.view.className='view';g.e.appendChild(g.view);g.e.classList.add('talk');
+  opened();see(g.e)})}
 function entire(){ // nothing is marked: all of it
- stop();send({'do':'whole'},function(r){
+ var n=me+(++count);stop();send({'do':'whole',n:n},function(r){
   if(!r.ok){refused(r);return}if(talk||ed)return;
-  talk={whole:true,n:me+(++count),was:r.text,now:r.text,rows:r.rows,parts:[],pre:'',post:'',lo:r.rows[0]};opened()})}
+  talk={whole:true,n:n,was:r.text,now:r.text,rows:r.rows,parts:[],pre:'',post:'',lo:r.rows[0]};opened()})}
 function opened(){
  if(W.getSelection)W.getSelection().removeAllRanges();picked=null;W.clearTimeout(fading);flag('marked',false);say('');chip();
  talk.at=-1;flag('talking',true);flag('away',false);deeper();$('q').value='';models();lists();paint();$('q').focus();
- $('ku').textContent=talk.whole?'This text is sent with your question':'This passage is sent, with the words around it';
+ $('ku').textContent=talk.whole?'Sends the visible file and title with your question':'Sends this passage, nearby text and the title';
  send({'do':'warm'});signs();if(keep('inkVoice')==='1')voice(true)}
 function tell(s,c){$('r').textContent=s;$('r').className=c||''}
 function hint(){tell(!choice[0]?'To talk about this text, install Claude Code or Codex on this computer.':talk.whole?'About the whole text. Mark words to talk about just those.':'About this passage.',choice[0]?'hint':'')}
@@ -2747,7 +2871,7 @@ function ask(){
  var g=talk,q=$('q').value.replace(/^\s+|\s+$/g,'');if(!g||!q)return;
  if(g.open){g.next=(g.next?g.next+'\n':'')+q;$('q').value='';grow($('q'));signs();return}
  $('q').value='';grow($('q'));g.open=true;g.base=g.now;g.reply='';tell('…');g.id=(g.id||0)+1;paint();lists();
- send({'do':'ask',n:g.n,id:g.id,before:g.pre.slice(-1500),passage:g.now,after:g.post.slice(0,1500),text:q,lo:g.lo,whole:!!g.whole,focus:g.mark||''},
+ send({'do':'ask',n:g.n,id:g.id,passage:g.now,text:q,focus:g.mark||''},
   function(r){if(!r.ok){g.open=false;tell(r.why,'bad');paint();lists();signs()}});
  g.mark='';chip();signs()}
 function chip(){var m=talk&&talk.mark;$('km').hidden=!m;$('km').firstChild.textContent=m?'About: '+m.replace(/\s+/g,' '):''} // what is said next is about these words
@@ -2765,12 +2889,11 @@ function answer(d){
 function end(yes,quiet){
  var g=talk,m,changed;if(!g)return;if(yes&&(g.open||g.now===g.was))return;changed=g.now!==g.was&&!g.open;
  voice(false);talk=null;flag('talking',false);shallower();lists();$('km').hidden=true;send({'do':'hush',kept:g.now===g.was&&!g.open?null:yes});
- m={'do':'swap',whole:!!g.whole,lo:g.lo,old:g.old,text:g.pre+g.now+g.post};
+ m={'do':'swap',n:g.n,text:g.now};
  function take(){send(m,function(r){if(r.ok)kept();else say(r.why,[['Copy the new text',function(){copy(g.now)}]],true)})}
  function kept(){say('Kept.',[['Undo',function(){undo(true)}]])}
  if(!yes&&changed&&!quiet)say('Your text is as it was.',[['Take the new one after all',function(){stop();take()}]]);
- if(g.whole){arrange(all1());if(yes)take();return}
- if(yes)kept();g.t.value=bare(yes?g.pre+g.now+g.post:g.old);stop();if(yes&&g.bad){hold(g);say('This piece changed in the terminal. Your words stay here; copy them before you leave it')}}
+ if(g.whole)arrange(all1());else stop();if(yes)take()}
 
 // ---- by voice: say it, watch the text change, hear the answer, and say the next thing; with the browser's own ears and mouth
 var chat=false,muted=keep('inkMute')==='1',left=null,said='',silent=0,speaking=false,turn=0,watch=0,mouth=null;
@@ -3324,7 +3447,7 @@ class Git:
                 f = r.split(" ", n)
                 what = {"2": "renamed", "u": "in conflict", "?": "new"}.get(r[0]) or ("deleted" if "D" in f[1] else "new" if f[1][0] == "A" else "changed")
                 x = {"path": f[n], "what": what, "tracked": r[0] != "?"}
-                x["on"] = x["tracked"] or os.path.join(top, f[n]) in parts or d["first"] and not f[n].endswith("/")
+                x["on"] = x["tracked"] or os.path.join(top, f[n]) in parts
                 if r[0] == "2":
                     x["from"] = next(rows)
                 d["files"].append(x)
@@ -3465,21 +3588,30 @@ class Git:
         self.need(d["top"], "push", "-u", to, "HEAD")
         return f"Pushed {d['branch']} to {to}"
 
-    def fetch(self, folder):
-        """The first half of a pull: what is new on the server comes here, and no file changes."""
+    def pull_target(self, folder, expected=None):
         d = self.now(folder)
+        target = [d["top"], d["branch"], d["up"]]
+        if expected is not None and target != expected:
+            raise Trouble("The repository, branch or upstream changed. Pull again from the intended document.")
         if d["unfinished"]:
             raise Trouble(f"A {d['unfinished']} is not finished. Commit it, or drop it with git {d['unfinished']} --abort")
-        if d["up"]:
-            self.need(d["top"], "fetch")
-            return
-        to = self.server(d)
-        self.need(d["top"], "fetch", to)
-        if not self.call(d["top"], "rev-parse", "-q", "--verify", f"refs/remotes/{to}/{d['branch']}")[0]:
-            raise Trouble(f"The server has no {d['branch']} yet. Push first.")
-        self.need(d["top"], "branch", f"--set-upstream-to={to}/{d['branch']}")
+        return target
 
-    def merge(self, folder, keep=""):
+    def fetch(self, folder, target):
+        """Only fetch here. The editor checks the target again before touching any files."""
+        top, branch, up = target
+        if up:
+            self.need(top, "fetch")
+            return target
+        to = self.server(self.now(folder))
+        self.need(top, "fetch", to)
+        self.pull_target(folder, target)
+        if not self.call(top, "rev-parse", "-q", "--verify", f"refs/remotes/{to}/{branch}")[0]:
+            raise Trouble(f"The server has no {branch} yet. Push first.")
+        self.need(top, "branch", f"--set-upstream-to={to}/{branch}", branch)
+        return [top, branch, f"{to}/{branch}"]
+
+    def merge(self, folder, target, keep=""):
         """The other half: it comes into the files. keep: mine or theirs, only where both changed the same place.
         If it cannot be done, everything is again as it was. Returns what to say, and whether a file changed."""
         top, own = self.top(folder)
@@ -3492,6 +3624,7 @@ class Git:
             way, args = "rebase", ["-X", {"mine": "theirs", "theirs": "ours"}[keep]] if keep else []  # it takes the sides the other way round
         else:
             way, args = "merge", ["--no-edit"] + (["--ff-only"] if conf.get("pull.ff") == "only" else []) + (["-X", {"mine": "ours", "theirs": "theirs"}[keep]] if keep else [])
+        self.pull_target(folder, target)
         ok, out, err = self.call(top, way, *args, "@{u}")
         if not ok:
             clash = [x for x in self.call(top, "diff", "--name-only", "--diff-filter=U", "-z")[1].split("\0") if x]
@@ -3548,7 +3681,7 @@ class Page:
         self.press, self.labels, self.kept, self.auxed, self.lock = None, {}, [], None, threading.Lock()
         self.made, self.region, self.todo, self.touched = (None, None), None, collections.deque(), 0
         self.agent, self.leaving, self.talk = None, None, {}
-        self.read, self.whole, self.went, self.git = {}, None, "", None
+        self.read, self.reviews, self.went, self.git = {}, {}, "", None
         token, page = os.urandom(12).hex(), self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -3592,17 +3725,23 @@ class Page:
     def show(self, ed):
         """Called by the editor after every key."""
         b, root, self.git = ed.buf, ed.root, ed.git
-        if self.state and self.state["path"] != b.path:
+        if self.state and (self.state["path"] != b.path or self.state["buffer"] is not b):
             self.region, self.kept = None, []
+        if self.state and (self.state["buffer"] is not b or self.state["path"] != b.path or self.state["version"] != b.version):
+            self.reviews.clear()
         r = self.region
         if r and r["version"] != b.version:  # the terminal changed something: the open piece may have moved
-            lo = self.seek(b.lines(), r["lo"], r["text"])
-            r.update(version=b.version, moved=True)
-            if lo is not None:
-                r.update(lo=lo, hi=lo + r["text"].count("\n"))
+            lo = self.relocate(self.state["lines"], b.lines(), r)
+            if lo is None:
+                r.update(conflict=True, moved=True)
+            else:
+                r.update(version=b.version, moved=True, lo=lo, hi=lo + r["text"].count("\n"))
         pdf = ed.pdf_state()
         key = (b.path, b.version, b.row, b.col, root, b.dirty, pdf, self.went, tuple(self.region.items()) if self.region else None)
-        if self.state and self.state["key"] == key:
+        if self.state and self.state["buffer"] is b and self.state["key"] == key:
+            press = self.press
+            if press and press.root == root and press.touched():
+                self.changed()  # a preamble input may have changed outside the editor
             return
         lines, at, no = b.lines(), 0, b.file_line()
         items = make_view(lines, self.cfg, False)
@@ -3613,7 +3752,7 @@ class Page:
             if at <= no < at + size and isinstance(x, str):
                 row, col = i, b.col
             at += size
-        self.state = {"key": key, "path": b.path, "items": items, "row": row, "col": col, "starts": starts, "lines": lines, "root": root,
+        self.state = {"key": key, "buffer": b, "version": b.version, "path": b.path, "items": items, "row": row, "col": col, "starts": starts, "lines": lines, "root": root,
                       "title": b.title(), "words": f"{b.words():,}", "dirty": b.dirty, "pdf": "" if pdf.startswith("^G") else pdf.replace(" ^E", ""),
                       "region": dict(self.region) if self.region else None, "recent": list(ed.state["places"])[::-1], "went": self.went}
         self.changed()
@@ -3627,13 +3766,21 @@ class Page:
         """The blocks of the page: (key, html, kind, source, first line, last line, whether it may join the one before)."""
         with self.lock:
             beat, st = self.beat, self.state
-            if self.made[0] == beat:
-                return self.made[1]
             root = st["root"]
-            if root and (not self.press or self.press.root != root or self.press.head != preamble(root)):
-                self.press = Press(root, self.changed)
-            elif not root:
+            sources = None
+            if self.press and self.press.root == root and self.press.touched():
+                sources = Press.sources(root)
+                if self.press.read == sources[0]:  # only the document body changed
+                    self.press.watch = sources[1]
+                    sources = None
+            if self.press and (self.press.root != root or sources):
+                self.press.stop()
                 self.press = None
+                self.kept = []
+            if root and not self.press:
+                self.press = Press(root, self.changed, sources)
+            elif self.made[0] == beat:
+                return self.made[1]
             if self.press and not self.press.paper:  # the first PDF may be there by now
                 self.press.paper = paper(os.path.splitext(root)[0] + ".pdf")
             aux = os.path.splitext(root)[0] + ".aux" if root else ""
@@ -3972,8 +4119,8 @@ class Page:
             return r.get("note") or ""
 
         def pull():
-            g.fetch(folder)
-            return job(do="land", keep=m.get("keep") if m.get("keep") in ("mine", "theirs") else "")
+            target = g.fetch(folder, g.pull_target(folder, m.get("target")))
+            return job(do="land", target=target, keep=m.get("keep") if m.get("keep") in ("mine", "theirs") else "")
 
         def push():
             if m.get("address"):
@@ -4017,13 +4164,21 @@ class Page:
             done.set()
 
     @staticmethod
-    def seek(lines, lo, old):
-        """Where these lines are now: at lo, or else the nearest place."""
-        old = old.split("\n")
-        if lines[lo:lo + len(old)] == old:
-            return lo
-        near = [k for k in range(len(lines) - len(old) + 1) if lines[k] == old[0] and lines[k:k + len(old)] == old]
-        return min(near, key=lambda k: abs(k - lo)) if near else None
+    def relocate(old, new, r):
+        """Only follow an unchanged range strictly before or after a terminal edit."""
+        if r.get("conflict"):
+            return None
+        n = min(len(old), len(new))
+        head = next((k for k in range(n) if old[k] != new[k]), n)
+        tail = next((k for k in range(n) if old[-1-k] != new[-1-k]), n)
+        if old == new:
+            return r["lo"]
+        # Repeated lines can belong to both ends. Never move a draft into the overlap.
+        if r["hi"] < min(head, n - tail):
+            return r["lo"]
+        if len(old) - r["lo"] <= min(tail, n - head):
+            return r["lo"] + len(new) - len(old)
+        return None
 
     def hold(self, b, r, lo, text, **new):
         """The piece that is open on the page, and where it is."""
@@ -4038,15 +4193,18 @@ class Page:
                 return self.OUTSIDE
             if take == "r":
                 self.region = None
-            ed.make(bool(m.get("show")), take)
-            return None if not b.dirty else ed.msg
+            return None if ed.make(bool(m.get("show")), take) else ed.msg
         if what == "store":  # to the file only, without a PDF
-            return self.OUTSIDE if b.dirty and b.changed_outside() else None if ed.save() else ed.msg
+            if m.get("git") and not b.dirty:  # looking at Git should leave deletions alone
+                return None
+            if b.dirty and b.changed_outside():
+                return self.OUTSIDE
+            return None if ed.save() else ed.msg
         if what == "land":
             if b.dirty and b.changed_outside():
                 return self.OUTSIDE
             try:
-                return {"ok": True, "note": ed.land(m["keep"])}
+                return {"ok": True, "note": ed.land(m["target"], m["keep"])}
             except Trouble as e:
                 return dict(e.more, ok=False, why=str(e))
         if what == "follow":
@@ -4057,8 +4215,8 @@ class Page:
         if what == "code":
             no = b.file_line()
             return {"ok": True, "text": "\n".join(b.lines()), "at": sum(len(l) + 1 for l in b.lines()[:no]) + b.col}
-        if what == "whole":
-            return self.all_of_it(b)
+        if what in ("whole", "passage"):
+            return self.review(b, m)
         if what == "swap":
             return self.swap(b, m)
         if what in ("undo", "redo"):
@@ -4066,8 +4224,8 @@ class Page:
             return None if b.undo(*((b.undos, b.redos) if what == "undo" else (b.redos, b.undos))) else f"Nothing to {what}"
         lines, gone = b.lines(), "This piece changed in the terminal. Your words stay here; copy them before you leave it"
         if what == "open":
-            lo = self.seek(lines, m["lo"], m["old"])
-            if lo is None:
+            lo = m["lo"]
+            if lo < 0 or lines[lo:lo + m["old"].count("\n") + 1] != m["old"].split("\n"):
                 return "This piece has just changed; tap it again"
             self.hold(b, {"who": m["who"], "n": m["n"], "kind": m["kind"]}, lo, m["old"])
             self.touched = 0
@@ -4075,7 +4233,7 @@ class Page:
             return None
         if r and what in ("split", "join") and r["n"] == m["m"]:
             return None  # sent twice, because the first answer was lost
-        if not r or r["n"] != m["n"]:
+        if not r or r["n"] != m["n"] or r["who"] != m["who"]:
             return None if what == "close" else gone
         if what == "close":
             self.region = None
@@ -4085,10 +4243,12 @@ class Page:
                 hi = r["hi"] + (1 if r["hi"] + 1 < len(lines) and not lines[r["hi"] + 1].strip() else 0)
                 self.put(b, lines, r["lo"], hi, [], 0)
             return None
-        lo = self.seek(lines, r["lo"], m["old"])
-        if what == "edit" and lines[r["lo"]:r["hi"] + 1] == m["text"].split("\n"):
+        lo = r["lo"]
+        if r.get("conflict") or r["version"] != b.version or lines[lo:r["hi"] + 1] != r["text"].split("\n"):
+            return gone
+        if what == "edit" and r["text"] == m["text"]:
             return None  # sent twice, because the first answer was lost
-        if lo is None:
+        if r["text"] != m["old"]:
             return gone
         hi, text = lo + m["old"].count("\n"), m["text"].replace("\r\n", "\n")
         kind = {"kind": m["kind"]} if m.get("kind") in ("p", "h", "m", "s") else {}
@@ -4106,53 +4266,82 @@ class Page:
             self.put(b, lines, top, hi, text.split("\n"), m.get("at", 0), True)
             self.hold(b, r, top, text, n=m["m"], kind="p")
 
-    # -- the whole text, for a talk about all of it
-    def all_of_it(self, b):
-        """The text from first to last, with a line in the place of each hidden note. Notes at either end are left out."""
-        items, folds, text, rows, at = list(self.state["items"]), [], [], [], 0
-        while items and (isinstance(items[-1], Fold) or not items[-1].strip()):
-            items.pop()
-        for x in items:
+    # -- the text for Talk
+    def review(self, b, m):
+        """Filter the file before taking a passage or its context. Keep the original range and notes locally."""
+        lines, visible = b.lines(), []
+        for x in make_view(lines, self.cfg, False, fallback=False):
             if isinstance(x, Fold):
-                if text:
-                    folds.append(x.lines)
-                    text.append(f"% (hidden note {len(folds)})")
-                    rows.append(at)
-                at += len(x.lines)
+                visible.extend([None] * len(x.lines))
             else:
-                if text or x.strip():
-                    text.append(x)
-                    rows.append(at)
+                visible.append(None if x.lstrip().startswith("%") else x)
+        whole, r = m["do"] == "whole", self.region
+        lo, hi, left, right = 0, len(lines) - 1, "", ""
+        if not whole:
+            if not r or r["who"] != m["who"] or r["n"] != m["n"] or r["version"] != b.version or r.get("conflict"):
+                return "This passage changed. Mark it again"
+            before, passage = m["before"], m["passage"]
+            if not passage or not r["text"].startswith(before + passage):
+                return "Could not locate this passage. Mark it again"
+            lo = r["lo"] + before.count("\n")
+            hi = lo + passage.count("\n")
+            left = before.rsplit("\n", 1)[-1]
+            right = r["text"][len(before) + len(passage):].split("\n", 1)[0]
+            if visible[lo] is not None:
+                visible[lo] = visible[lo][len(left):]
+            if right and visible[hi] is not None:
+                visible[hi] = visible[hi][:-len(right)]
+        while lo <= hi and not (visible[lo] or "").strip():
+            lo, left = lo + 1, ""
+        while lo <= hi and not (visible[hi] or "").strip():
+            hi, right = hi - 1, ""
+        if hi < lo:
+            return "There is no visible text here to talk about"
+        folds, text, rows, at = [], [], [], lo
+        while at <= hi:
+            rows.append(at)
+            if visible[at] is None:
+                start = at
+                while at <= hi and visible[at] is None:
+                    at += 1
+                folds.append(lines[start:at])
+                text.append(f"% (hidden note {len(folds)})")
+            else:
+                text.append(visible[at])
                 at += 1
-        if not text:
-            return "There is no text here yet to talk about"
-        self.region, self.whole = None, {"lo": rows[0], "old": b.lines()[rows[0]:at], "folds": folds, "path": b.path}
-        return {"ok": True, "text": "\n".join(text), "rows": rows}
+        before = after = ""
+        if not whole:
+            before = "\n\n".join([uncomment(x) for x in visible[:lo] if x and x.strip()][-2:] + [uncomment(left)])[-1500:]
+            after = "\n\n".join([uncomment(right)] + [uncomment(x) for x in visible[hi + 1:] if x and x.strip()][:1])[:1500]
+        # A heading inside a hidden environment must not supply the document title either.
+        title = doc_title(b.path, "\n".join(uncomment(x) for x in make_view(lines, self.cfg, False, True, fallback=False) if isinstance(x, str)))
+        text = "\n".join(text)
+        if len(self.reviews) >= 8 and m["who"] not in self.reviews:
+            del self.reviews[next(iter(self.reviews))]
+        n = m.get("n") or os.urandom(12).hex()
+        self.reviews[m["who"]] = dict(n=n, buffer=b, path=b.path, version=b.version, whole=whole, lo=lo, hi=hi,
+                                      left=left, right=right, folds=folds, title=title, text=text, before=before, after=after)
+        return {"ok": True, "n": n, "text": text, "rows": rows, "left": left, "right": right}
 
     def swap(self, b, m):
         """New text in the place of the old, in one step: the passage, or the whole, that was talked about."""
-        lines = b.lines()
-        if m.get("whole"):
-            w, n = self.whole, 0
-            if not w or w["path"] != b.path:
-                return "Another file is open now"
-            lo, old, new = w["lo"], w["old"], []
-            for l in m["text"].split("\n"):
-                x = re.fullmatch(r"\s*% \(hidden note (\d+)\)\s*", l)
-                if x and int(x[1]) != n + 1 or x and n >= len(w["folds"]):
-                    break
-                new += w["folds"][n] if x else [l]
-                n += bool(x)
-            else:
-                x = None
-            if x or n != len(w["folds"]):
-                return "The new text would lose or move notes that are hidden here, so nothing was changed"
-        else:
-            lo, old, new = m["lo"], m["old"].split("\n"), m["text"].split("\n")
-        at = self.seek(lines, lo, "\n".join(old))
-        if at is None:
+        w = self.reviews.get(m["who"])
+        if not w or w["n"] != m.get("n") or w["buffer"] is not b or w["path"] != b.path or w["version"] != b.version:
             return "The text has changed in the meantime, so the new one was not put in"
-        self.region = None
+        lines, at, n, new = b.lines(), w["lo"], 0, []
+        old = lines[at:w["hi"] + 1]
+        for l in (w["left"] + m["text"] + w["right"]).split("\n"):
+            x = re.fullmatch(r"\s*% \(hidden note (\d+)\)\s*", l)
+            if x and (int(x[1]) != n + 1 or n >= len(w["folds"])):
+                break
+            new += w["folds"][n] if x else [l]
+            n += bool(x)
+        else:
+            x = None
+        if x or n != len(w["folds"]):
+            return "The new text would lose or move notes that are hidden here, so nothing was changed"
+        if self.region and self.region["who"] == m["who"] and self.region["n"] == m["n"]:
+            self.region = None
         first = next((k for k, (x, y) in enumerate(zip(old, new)) if x != y), min(len(old), len(new)))
         self.put(b, lines, at, at + len(old) - 1, new, min(sum(len(l) + 1 for l in new[:first]), len("\n".join(new))), True)
         return None
@@ -4268,6 +4457,7 @@ class Page:
         lines = slurp(f).split("\n")
         lines[i:i + 1] = [lines[i], re.match(r"\s*", lines[i])[0] + self.renaming(x, new)]
         try:
+            ed.check_drafts(path, f)
             with open(path, "x", encoding="utf-8") as h:
                 h.write("\\%s{%s}\n\n" % (head[1], literal(title)))
             ed.change(f, lines)
@@ -4301,6 +4491,7 @@ class Page:
             if now != lines:
                 changed.append((f, now))
         try:
+            ed.check_drafts(path, new, *(f for f, _ in changed))
             os.rename(path, new)
             for ext in (".pdf", ".aux") if path == root else ():  # what LaTeX made of it goes along
                 old = path[:-4] + ext
@@ -4310,7 +4501,6 @@ class Page:
             return f"It could not be renamed: {e.strerror}"
         b = ed.buffers.pop(path, None)
         if b:
-            ed.forget(b)
             b.path, ed.buffers[new] = new, b
         place = ed.state["places"].pop(path, None)
         if place:
@@ -4375,22 +4565,28 @@ class Page:
                     after.append(l if rest == u else rest + l[len(u):])
             if after != before:
                 changed.append([f, before, after])
-        if path == ed.buf.path and not ed.open(entry(other, [p for p in ed.state["places"] if p != path]) if other != root else other):
-            return ed.msg
         folder = os.path.join(STATE, "removed")
-        mark = time.strftime("%Y%m%d-%H%M%S-") + os.path.basename(path)
         try:
+            ed.check_drafts(path, *(f for f, _, _ in changed))
+            if path == ed.buf.path and not ed.open(entry(other, [p for p in ed.state["places"] if p != path]) if other != root else other):
+                return ed.msg
             os.makedirs(folder, exist_ok=True)
-            with open(os.path.join(folder, mark + ".json"), "w", encoding="utf-8", errors="surrogateescape") as h:
-                json.dump({"from": path, "changed": changed}, h)
-            shutil.move(path, os.path.join(folder, mark))
+            name = os.path.basename(path)
+            suffix = "-" + name if len(os.fsencode(name)) <= 220 else ".tex"
+            with tempfile.NamedTemporaryFile(dir=folder, prefix=time.strftime("%Y%m%d-%H%M%S-"), suffix=suffix, delete=False) as tmp:
+                mark = os.path.basename(tmp.name)
+            try:
+                with open(tmp.name + ".json", "x", encoding="utf-8", errors="surrogateescape") as h:
+                    json.dump({"from": path, "changed": changed}, h)
+            except OSError:
+                os.unlink(tmp.name)
+                raise
+            shutil.move(path, tmp.name)
             for f, _, after in changed:
                 ed.change(f, after)
         except OSError as e:
             return f"It could not be deleted: {e.strerror}"
-        b = ed.buffers.pop(path, None)
-        if b:
-            ed.forget(b)
+        ed.buffers.pop(path, None)
         ed.state["places"].pop(path, None)
         ed.open(ed.buf.path)
         self.changed()
@@ -4408,6 +4604,7 @@ class Page:
             no = self.left(ed)
             if no:
                 return no
+            ed.check_drafts(d["from"], *(f for f, _, _ in d["changed"]))
             os.makedirs(os.path.dirname(d["from"]), exist_ok=True)
             shutil.move(os.path.join(folder, mark), d["from"])
             os.unlink(os.path.join(folder, mark + ".json"))
@@ -4490,6 +4687,10 @@ class Page:
             return self.agent
         if what != "hush" and not self.cfg.talk:
             return {"ok": False, "why": "Talk is off. Settings can bring it back"}
+        if what == "ask":
+            review = self.reviews.get(m["who"])
+            if not review or review["n"] != m.get("n") or m["passage"] not in (review["text"], review.get("proposal")):
+                return {"ok": False, "why": "This passage changed. Start Talk again"}
         if what == "hush":
             if m.get("kept") in (True, False):
                 talks(self.doc(), kept=m["kept"])
@@ -4513,6 +4714,9 @@ class Page:
                     if what == "warm":
                         return
                     while True:
+                        if self.reviews.get(who) is not review:
+                            out(done=True, why="This passage changed. Start Talk again")
+                            return
                         said = [m["text"]]
                         if m.get("focus"):
                             said.insert(0, f"They have highlighted these words, and speak about them:\n<words>\n{m['focus']}\n</words>\n")
@@ -4520,11 +4724,11 @@ class Page:
                             said.insert(0, f"The passage now reads:\n<passage>\n{m['passage']}\n</passage>\n")
                         if agent.told is None:
                             st, known = self.state, talks(agent.who[0])
-                            if m.get("whole"):
+                            if review["whole"]:
                                 about = "The passage is the whole text" + (f" of {os.path.basename(st['path'])}, one of the document's files." if st["root"] and st["root"] != st["path"] else ".")
                             else:
-                                about = "Just before the passage:\n%s\n\nJust after it:\n%s" % self.around(st, m)
-                            said = [f"Document: {st['title']}\n\n{about}\n"] + said
+                                about = "Just before the passage:\n%s\n\nJust after it:\n%s" % (review["before"], review["after"])
+                            said = [f"Document: {review['title']}\n\n{about}\n"] + said
                             if agent.old:
                                 said.insert(0, "They come back to the document with a passage they have marked now." + {
                                     True: " They kept your last revision.", False: " They did not keep your last revision."}.get(known.get("kept"), "") + "\n")
@@ -4546,6 +4750,7 @@ class Page:
                             agent = start()
                     agent.busy = False
                     now, wrong = revise(m["passage"], reply)
+                    review.update(text=m["passage"], proposal=now)
                     agent.told = "" if wrong else m["passage"] if now is None else now  # "": to be sent again
                 out(reply=reply, done=True, now=now, why=wrong)
             except (OSError, ValueError, KeyError) as e:
@@ -4559,18 +4764,6 @@ class Page:
         return {"ok": True}
 
     talking = threading.Lock()
-
-    @staticmethod
-    def around(st, m):
-        """A little of the visible text on either side, for the agent to match. Hidden notes stay hidden."""
-        seen = [(at, x) for at, x in zip(st["starts"], st["items"]) if isinstance(x, str) and x.strip()]
-        lo, hi = m["lo"], m["lo"] + (m["before"] + m["passage"] + m["after"]).count("\n")
-        r = st["region"]
-        if r and r["n"] == m["n"]:
-            lo, hi = r["lo"], r["hi"]
-        before = m["before"] if len(m["before"]) < 1500 else m["before"].partition("\n")[2] or m["before"]  # cut, perhaps, inside a comment
-        before, after = ("\n".join(uncomment(x) for x in t.split("\n") if not x.lstrip().startswith("%")) for t in (before, m["after"]))
-        return ("\n\n".join([uncomment(x) for at, x in seen if at < lo][-2:])[-1500:] + "\n\n" + before, after + "\n\n" + "\n\n".join([uncomment(x) for at, x in seen if at > hi][:1])[:800])
 
 
 def stranger(port, here):
@@ -4658,12 +4851,13 @@ class Editor:
                 self.msg = f"Cannot open: {e.strerror}"
                 return False
             self.to_place(b)
-            note = self.recover(b)
             self.buffers[path] = b
         elif b.changed_outside():
             b.mark()
             b.load()
             b.row, b.col = b.near(b.row), 0
+        if not b.dirty and not b.has_draft:
+            note = self.recover(b)
         self.buf, self.free, self.err = b, False, -1
         self.root = find_root(path)
         b.labels = read_aux(os.path.splitext(self.root)[0] + ".aux") if self.root else {}
@@ -4694,12 +4888,15 @@ class Editor:
     def leave(self):
         """Before going to another file: save this one."""
         self.remember()
-        return not self.buf.dirty or self.save()
+        if self.buf.dirty:
+            return self.save()
+        self.forget(self.buf)
+        return True
 
     def save(self, take=None):
         """take: what to do if another program changed the file, if that was asked already: o or r, as below."""
         b = self.buf
-        if b.dirty:
+        if b.dirty or not os.path.exists(b.path):
             if b.changed_outside():
                 k = take or self.choose("Another program changed this file.  o: keep mine  r: take theirs  Esc: wait", "or")
                 if k is None:
@@ -4714,41 +4911,66 @@ class Editor:
             try:
                 b.write()
             except OSError as e:
-                self.msg = f"NOT SAVED: {e.strerror}. A safety copy is kept"
-                self.safety(True)
+                note = "A safety copy is kept" if self.safety(True) else self.msg
+                self.msg = f"NOT SAVED: {e.strerror}. {note}"
                 return False
         self.forget(b)
         self.remember()
         return True
 
     # -- safety copies: Android may stop Termux at any moment
+    @staticmethod
+    def draft_path(path):
+        return os.path.join(STATE, hashlib.sha1(path.encode("utf-8", "surrogateescape")).hexdigest() + ".unsaved")
+
     def copy_path(self, b):
-        return os.path.join(STATE, hashlib.sha1(b.path.encode("utf-8", "surrogateescape")).hexdigest() + ".unsaved")
+        return self.draft_path(b.path)
+
+    def check_drafts(self, *paths):
+        """Check the whole operation before moving files or changing references on disk."""
+        for path in paths:
+            try:
+                os.stat(self.draft_path(os.path.realpath(path)))
+            except FileNotFoundError:
+                continue
+            name = os.path.basename(path)
+            msg = f"Open {name} and save its recovered text first" if os.path.exists(path) else f"There is unsaved text for {name}"
+            raise OSError(errno.EBUSY, msg)
 
     def safety(self, now=False):
         b = self.buf
-        if not b or (b.path, b.version) == self.saved_v or not (now or time.time() - self.saved_t > 3):
+        if not b or (not now and time.time() - self.saved_t <= 3):
             return
-        self.saved_v, self.saved_t = (b.path, b.version), time.time()
-        if not b.dirty:
-            return self.forget(b)
-        try:
-            os.makedirs(STATE, exist_ok=True)
-            p = self.copy_path(b)
-            with open(p + "~", "wb") as f:
-                f.write(hashlib.sha1(b.disk).hexdigest().encode() + b"\n" + b.data())
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(p + "~", p)
-            self.remember()
-        except OSError as e:
-            self.msg = f"No safety copy: {e.strerror}"
+        if (b.path, b.version) == self.saved_v:
+            if not now:
+                return
+            if b.has_draft and os.path.isfile(self.copy_path(b)):
+                return True
+        self.saved_t = time.time()
+        if not b.dirty and os.path.exists(b.path):
+            self.forget(b)
+        else:
+            try:
+                os.makedirs(STATE, exist_ok=True)
+                replace_bytes(self.copy_path(b), hashlib.sha1(b.disk).hexdigest().encode() + b"\n" + b.data())
+                b.has_draft = True
+                self.remember()
+            except OSError as e:
+                self.saved_v = None
+                kept = "Only an older safety copy is kept" if b.has_draft and os.path.isfile(self.copy_path(b)) else "No safety copy"
+                self.msg = f"{kept}: {e.strerror}"
+                return False
+        self.saved_v = (b.path, b.version)
+        return True
 
     def forget(self, b):
+        if not b.has_draft:
+            return
         try:
             os.unlink(self.copy_path(b))
         except OSError:
             pass
+        b.has_draft = False
 
     def recover(self, b):
         try:
@@ -4756,6 +4978,7 @@ class Editor:
                 base, data = f.read().split(b"\n", 1)
         except (OSError, ValueError):
             return ""
+        b.has_draft = True
         if data == b.disk:
             self.forget(b)
             return ""
@@ -5082,6 +5305,8 @@ class Editor:
     # -- actions
     def change(self, path, lines):
         """Another file of the document gets these lines, at once. There it is one step to undo."""
+        path = os.path.realpath(path)
+        self.check_drafts(path)
         b = self.buffers.get(path)
         if b is None:
             b = self.buffers[path] = Buffer(path, self.cfg)
@@ -5094,18 +5319,22 @@ class Editor:
         b.items = make_view([l.removesuffix("\r") for l in lines] if b.eol == "\r\n" else lines, self.cfg, b.full, True)
         b.go_line(no)
         b.anchor = b.goal = None
-        b.write()
-        self.forget(b)
+        try:
+            b.write()
+        except OSError:
+            b.undo(b.undos, [])
+            raise
 
     def make(self, show=False, take=None):
         if not self.save(take):
-            return
+            return False
         if not self.root:
             self.msg = "Saved. No main file with \\documentclass found, so no PDF"
-            return
+            return True
         self.show = self.show or show
         self.err = -1
         self.builder.request(self.root)
+        return True
 
     def view(self, pdf):
         self.told = open_pdf(pdf) or ""
@@ -5166,11 +5395,13 @@ class Editor:
         return True
 
     # -- git
-    def land(self, keep=""):
+    def land(self, target, keep=""):
         """What was fetched comes into the files, between two keys: nothing can be written meanwhile."""
-        if not self.save():
+        folder = os.path.dirname(self.buf.path)
+        self.git.pull_target(folder, target)
+        if self.buf.dirty and not self.save():
             raise Trouble(self.msg or "The text is not saved yet")
-        note, new = self.git.merge(os.path.dirname(self.buf.path), keep)
+        note, new = self.git.merge(folder, target, keep)
         self.follow()
         if new and self.root:
             self.builder.request(self.root)
@@ -5225,7 +5456,7 @@ class Editor:
     def versions(self):
         """Commit, pull, push and the rest, each with one key or one tap."""
         g, at, why = self.git, 0, None
-        if not self.save():
+        if self.buf.dirty and not self.save():
             return
         folder, root = os.path.dirname(self.buf.path), self.root
         while True:
@@ -5300,18 +5531,22 @@ class Editor:
         return self.during("commit", lambda: self.git.commit(d["top"], text, [f["path"] for f in d["files"] if f["path"] in on]))
 
     def pull(self, folder):
+        target = self.git.pull_target(folder)
         try:
-            self.during("pull", lambda: self.git.fetch(folder))
+            target = self.during("pull", lambda: self.git.fetch(folder, target))
         except Trouble as e:
-            if not e.more.get("login") or self.outside(["fetch"]):
+            if not e.more.get("login"):
+                raise
+            self.git.pull_target(os.path.dirname(self.buf.path), target)
+            if self.outside(["fetch"]):
                 raise
         try:
-            return self.land()
+            return self.land(target)
         except Trouble as e:
             if not e.more.get("clash"):
                 raise
             k = self.choose(f"{str(e).split('. Nothing')[0]}.  m: keep mine there  t: take theirs there  Esc: neither", "mt")
-            return self.land({"m": "mine", "t": "theirs"}[k]) if k else "Not pulled; everything is as it was"
+            return self.land(target, {"m": "mine", "t": "theirs"}[k]) if k else "Not pulled; everything is as it was"
 
     def push(self, folder):
         try:
@@ -5563,6 +5798,9 @@ class Editor:
         finally:
             self.git.stop()
             if self.page:
+                if self.page.press:
+                    self.page.press.stop()
+                    self.page.press.worker.join(3)
                 self.page.converse("hush", {})
 
 
@@ -5649,7 +5887,9 @@ Abstract.
 
 
 def literal(s):
-    return re.sub(r"([&%$#_{}])", r"\\\1", s)
+    escapes = {c: "\\" + c for c in "&%$#_{}"}
+    escapes.update({"\\": r"\textbackslash{}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"})
+    return s.translate(str.maketrans(escapes))
 
 
 def file_name(title, other="paper"):
@@ -5667,7 +5907,8 @@ def new_paper(title, cfg):
         author = ""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "x", encoding="utf-8") as f:
-        f.write(PAPER.replace("TITLE", literal(title)).replace("AUTHOR", literal(author) or "Author"))
+        fields = {"TITLE": literal(title), "AUTHOR": literal(author) or "Author"}
+        f.write(re.sub("TITLE|AUTHOR", lambda m: fields[m[0]], PAPER))
     return path
 
 
@@ -5744,6 +5985,9 @@ def main():
             path = new_paper(" ".join(args[1:]), cfg)
         except OSError as e:
             sys.exit(f"texadillo: {e}")
+        if not (os.isatty(0) and os.isatty(1)):
+            print(path)
+            return
     elif args and args[0].startswith("-"):
         sys.exit(f"texadillo: unknown option {args[0]}\n\n{__doc__.strip()}")
     else:

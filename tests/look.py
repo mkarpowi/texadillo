@@ -1,5 +1,5 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, git, write, draw, code, keys, looks, bar, sizes, card, talk. Without a name, all of them."""
+Parts: panel, git, write, draw, code, keys, looks, bar, sizes, card, talk, passages. Without a name, all of them."""
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Browser, Stage
@@ -221,14 +221,26 @@ def part_git():
     b.tap("#tg")
     b.wait("/no git yet/.test(document.getElementById('gb').textContent)", 10)
     fits("a folder without git")
+    extra = ["private-%03d.txt" % n for n in range(201)] + ["__proto__", "constructor"]
+    for name in extra:
+        open(lake + "/" + name, "w").close()
     click_text(b, "#gb button", "Keep versions here")
-    b.wait("document.querySelectorAll('#gf .it').length===6", 10)
-    same("everything goes in at first", text(b, "#gk"), "Commit 6 files")
+    b.wait("document.querySelectorAll('#gf .it').length===209", 10)
+    same("only book files go in at first", text(b, "#gk"), "Commit 4 files")
+    b.js("document.querySelectorAll('#gf input')[208].click()")
+    same("the last checkbox can be selected", text(b, "#gk"), "Commit 5 files")
+    b.js("document.querySelectorAll('#gf input')[208].click()")
     b.tap("#gk")
     b.wait("/few words/.test(document.getElementById('n').textContent)", 5)
     b.type("The lake")
     b.tap("#gk")
-    b.wait("/^Everything/.test(document.getElementById('gf').textContent)", 10)
+    b.wait("document.querySelectorAll('#gf .it').length===205", 10)
+    same("the exact committed paths", git("ls-tree", "--name-only", "HEAD").splitlines(),
+         ["main.tex", "one.tex", "three.tex", "two.tex"])
+    for name in extra:
+        os.unlink(lake + "/" + name)
+    git("add", ".gitignore", "notes.tex")
+    git("commit", "--amend", "--no-edit", "-q")
     same("the commit", (git("log", "--format=%s"), text(b, "#gh .tt"), b.js("document.getElementById('gm').value")), ("The lake", "The lake", ""))
     # to a server
     git("init", "-q", "--bare", "-b", "main", server, at=s.work)
@@ -940,6 +952,86 @@ def part_talk():
     b.wait("!document.querySelector('#p .ed')", 5)
     same("nothing was changed", s.text(), now)
     same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+
+def part_passages():
+    doc = ("One line here.\n% PRIVATE COMMENT\nAnother line.\n\nТекст для книги.\n\n"
+           "\\begin{secret}\n\\section{PRIVATE TITLE}\nPRIVATE PLAN\n\\end{secret}\n\nLast paragraph.\n")
+    s, b = start("one.tex", files={"one.tex": doc})
+
+    def question(answer, expected):
+        b.wait("document.body.classList.contains('talking')")
+        Parrot.says[:] = [answer]
+        talk(b, "polish")
+        b.wait("!document.getElementById('ok').disabled", 10)
+        prompt = Parrot.asked[-1]
+        ok("the selected passage reaches the agent", "<passage>\n" + expected + "\n</passage>" in prompt, prompt)
+        ok("private text stays out of the passage, context and title", "PRIVATE" not in prompt, prompt)
+
+    b.js("""(function(){var r=document.createRange(),s=getSelection();r.selectNodeContents(document.querySelector('#p>p'));
+        s.removeAllRanges();s.addRange(r)})()""")
+    b.wait("document.body.classList.contains('marked')")
+    b.tap("#pill")
+    question("<old>One line here.</old><new>Opening line.</new>", "One line here.\n% (hidden note 1)\nAnother line.")
+    b.tap("#ok")
+    doc = doc.replace("One line here.", "Opening line.")
+    s.wait(lambda: s.text() == doc, 5, "for the comment to be put back")
+    b.wait("document.querySelector('#p>p').textContent.includes('Opening line.')")
+    mark(b, "Текст")
+    b.wait("document.body.classList.contains('marked')")
+    b.tap("#pill")
+    question("<text>Глава</text>", "Текст")
+    b.tap("#no")
+    b.wait("!document.querySelector('#p .ed')")
+    b.tap("#z")
+    b.tap("#lk")
+    b.wait("document.querySelector('#p .ed.s textarea')")
+    b.js("""(function(){var t=document.querySelector('#p .ed.s textarea'),i=t.value.indexOf('paragraph');
+        t.focus();t.setSelectionRange(i,i+9)})()""")
+    tool(b, "a")
+    question("<text>word</text>", "paragraph")
+    b.tap("#ok")
+    doc = doc.replace("paragraph", "word")
+    s.wait(lambda: s.text() == doc, 5, "for a change in the source selection only")
+    b.wait("!document.querySelector('#p .ed')")
+    asked = len(Parrot.asked)
+    b.js("""(function(){var r=document.createRange(),s=getSelection();r.selectNode(document.querySelector('#p>p'));
+        s.removeAllRanges();s.addRange(r)})()""")
+    b.wait("document.body.classList.contains('marked')")
+    b.tap("#pill")
+    b.wait("document.getElementById('n').textContent.includes('Could not locate')")
+    ok("an unmappable mark never starts a whole review", len(Parrot.asked) == asked and not b.js("document.body.classList.contains('talking')"))
+    b.js("getSelection().removeAllRanges()")
+    b.wait("!document.body.classList.contains('marked')")
+    b.tap("#t")
+    b.wait("document.body.classList.contains('talking')")
+    Parrot.says[:] = ["<old>Opening line.</old><new>A new beginning.</new>"]
+    talk(b, "change the opening")
+    b.wait("!document.getElementById('ok').disabled", 10)
+    s.screen.press("c-home")
+    s.screen.press("paste", "Important ")
+    s.wait(lambda: s.text() == "Important " + doc)
+    s.do("whole", who="other", n="new")
+    b.tap("#ok")
+    b.wait("document.getElementById('n').textContent.includes('Copy the new text')")
+    same("a rejected stale suggestion can be copied and leaves the terminal edit intact", s.text(), "Important " + doc)
+    same("no mistakes while marking passages", b.errors, [])
+    b.close(), s.close()
+
+    twice = "Repeated.\n\nRepeated.\n"
+    s, b = start("one.tex", files={"one.tex": twice})
+    b.tap("#p p")
+    b.wait("document.querySelector('#p .ed textarea')")
+    s.wait(lambda: s.ed.page.region)
+    s.screen.press("c-home")
+    s.screen.press("paste", "Important ")
+    s.wait(lambda: s.text() == "Important " + twice)
+    to_end(b)
+    b.type(" Browser draft.")
+    b.wait("document.getElementById('n').textContent.includes('changed in the terminal')")
+    same("a conflicting draft stays in the browser for copying", value(b)[0], "Repeated. Browser draft.")
+    same("the second copy is left alone", s.text(), "Important " + twice)
     b.close(), s.close()
 
 

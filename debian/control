@@ -14,14 +14,14 @@ Architecture: all
 Conflicts: texink
 Replaces: texink
 Depends: latexmk,
+         lmodern,
          poppler-utils,
          python3 (>= 3.9),
          texlive-latex-base,
+         texlive-latex-extra,
+         texlive-latex-recommended,
          ${misc:Depends}
-Recommends: lmodern,
-            texlive-fonts-recommended,
-            texlive-latex-extra,
-            texlive-latex-recommended,
+Recommends: texlive-fonts-recommended,
             xdg-utils
 Suggests: git, texlive-science, texlive-xetex
 Description: quiet LaTeX editor for the terminal, with a page to write on

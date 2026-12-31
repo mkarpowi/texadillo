@@ -1,6 +1,7 @@
 """Git behind the page and the terminal: a bare repository plays the server, and a second copy the author's other device. No browser, no network.
 Parts: commit, pull, merge, run, wait, keys. Without a name, all of them."""
 import json, os, subprocess, sys, threading, time, urllib.request
+from unittest.mock import patch
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Stage
 from book import FILES
@@ -77,7 +78,8 @@ r = g("begin")
 ok("git begins, in the document's folder", r["ok"] and os.path.isdir(lake + "/.git") and not os.path.exists(s.path(".git")), r)
 ok("what LaTeX leaves is not kept, nor the PDF of the book", {"*.aux", "/main.pdf"} <= set(open(lake + "/.gitignore").read().split("\n")))
 open(lake + "/main.aux", "w").close()
-same("at first everything goes in", paths(), {n: ("new", True) for n in (".gitignore", "main.tex", "notes.tex", "one.tex", "three.tex", "two.tex")})
+same("only the document goes in by default", paths(), {n: ("new", n not in (".gitignore", "notes.tex"))
+     for n in (".gitignore", "main.tex", "notes.tex", "one.tex", "three.tex", "two.tex")})
 same("nothing to push yet", g("push")["why"], "Nothing is committed yet")
 same("a commit needs words", g("commit", message="  ", files=["one.tex"])["why"], "Say in a few words what changed")
 same("and a file", g("commit", message="x", files=["none.tex"])["why"], "Choose at least one file")
@@ -141,6 +143,40 @@ if "pull" in WANT:
     # pulling
     same("nothing new", g("pull")["note"], "Nothing new on the server")
     elsewhere("one.tex", "who did not wave", "who waved")
+    # Pause just after the network round trip, before the editor can merge.
+    second = s.path("copy")
+    git("clone", "-q", lake, second)
+    git("remote", "set-url", "origin", server, at=second)
+    git("fetch", "-q", at=second)
+    def tips():
+        return [(git("rev-parse", "HEAD", at=p), open(p + "/one.tex").read()) for p in (lake, second)]
+
+    def delayed(change):
+        before, pending, resume = tips(), threading.Event(), threading.Event()
+        fetch, result = ed.git.fetch, []
+        def wait(*args):
+            target = fetch(*args)
+            pending.set()
+            assert resume.wait(20)
+            return target
+        with patch.object(ed.git, "fetch", wait):
+            thread = threading.Thread(target=lambda: result.append(g("pull")))
+            thread.start()
+            try:
+                assert pending.wait(20), result
+                change()
+            finally:
+                resume.set()
+                thread.join(20)
+        ok("a changed pull target stops the merge", result and not result[0]["ok"] and "upstream changed" in result[0]["why"], result)
+        same("neither worktree nor tip changed", tips(), before)
+
+    delayed(lambda: s.do("go", path=second + "/one.tex"))
+    assert s.do("go", path=lake + "/one.tex")["ok"]
+    delayed(lambda: git("checkout", "-qb", "alternate"))
+    git("checkout", "-q", "main")
+    delayed(lambda: git("branch", "--unset-upstream"))
+    # A branch with no upstream picks its matching remote branch on the next pull.
     r = g("pull")
     ok("a pull says what came", r.get("note") == "Pulled 1 commit: one.tex", r)
     ok("and the text follows at once", "who waved" in s.text() and not ed.buf.dirty)

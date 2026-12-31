@@ -129,4 +129,11 @@ function reveal() {
   }
 }
 addEventListener('hashchange', reveal);
+// A second visit, including from the screenshot tour, has no hashchange.
+document.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+      event.shiftKey || event.altKey) return;
+  const link = event.target.closest('a[href^="#"]');
+  if (link && link.hash === location.hash) reveal();
+});
 reveal();

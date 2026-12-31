@@ -1,3 +1,15 @@
+texadillo (0.14.1) noble; urgency=medium
+
+  * Protect saved files, pending recovery copies and deleted chapters.
+  * Keep hidden lines out of Talk and reject ambiguous or stale edits.
+  * Check the pull target and let authors review every file before committing.
+  * Isolate previews, stop failed retries and align inline formulas.
+  * Require the starter paper's LaTeX packages, escape titles and support
+    creating papers without a terminal.
+  * Document the licence for the website fonts.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Thu, 31 Dec 2026 14:20:00 +0100
+
 texadillo (0.14.0) noble; urgency=medium
 
   * Git: commit, pull and push from the side panel of the page, or with Ctrl+D
