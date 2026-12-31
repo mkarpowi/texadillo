@@ -10,7 +10,7 @@ for (const item of features) {
   const title = item.querySelector('summary');
   title.addEventListener('click', () => {
     // When the previous screenshot collapses, keep the chosen heading visible.
-    if (!item.open && matchMedia('(max-width: 760px)').matches) {
+    if (!item.open && matchMedia('(max-width: 639px)').matches) {
       requestAnimationFrame(() => {
         if (title.getBoundingClientRect().top < 0) title.scrollIntoView({block: 'start'});
       });
