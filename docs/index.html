@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#fcf8ef">
+  <meta name="theme-color" content="#fcfaf4">
   <title>Texadillo — LaTeX for Android and Ubuntu</title>
-  <meta name="description" content="Write LaTeX on the typeset page, on an Android tablet or phone. Tap a paragraph and write in it while equations and figures stay drawn. Free and open source.">
+  <meta name="description" content="Write LaTeX directly on the typeset page. Texadillo is a free, open-source editor for Android with Termux and for Ubuntu. Edit offline and build PDFs on your device.">
   <meta property="og:title" content="Texadillo — LaTeX for Android and Ubuntu">
-  <meta property="og:description" content="Write LaTeX on the typeset page, on an Android tablet or phone. Free and open source.">
+  <meta property="og:description" content="Write LaTeX directly on the typeset page. A free, open-source editor for Android and Ubuntu.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mkarpowi.github.io/texadillo/">
   <meta property="og:image" content="https://mkarpowi.github.io/texadillo/assets/preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Write LaTeX on the page: a tablet with a typeset chapter, an equation and a diagram, over illustrated dunes at sunset with a small armadillo.">
+  <meta property="og:image:alt" content="Texadillo — Write LaTeX on the page. An illustrated armadillo reads a book in front of an orange sun.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/BaskervilleF-Regular.otf" as="font" type="font/otf" crossorigin>
@@ -30,72 +30,92 @@
     </symbol>
     <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-6-6 6 6 6-6"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8.3 16 12l-6 3.7Z" fill="currentColor" stroke-width="1"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="desktop" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C13.4 9.6 14.4 10.6 24 12 14.4 13.4 13.4 14.4 12 24 10.6 14.4 9.6 13.4 0 12 9.6 10.6 10.6 9.6 12 0Z"/></symbol>
   </svg>
 
-  <main id="main">
-    <div class="opening">
-      <img class="dunes" src="assets/dunes.webp" width="2100" height="760" alt="" fetchpriority="high">
-      <header class="wrap masthead">
-        <a class="brand" href="#top" aria-label="Texadillo home"><img src="assets/signature.svg" width="414" height="90" alt="Texadillo"></a>
-        <nav aria-label="Main">
-          <a href="#features">Features</a>
-          <a href="#install">Install</a>
-          <a href="#faq">FAQ</a>
-          <a class="repository" href="https://github.com/mkarpowi/texadillo"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg class="external" aria-hidden="true"><use href="#external"/></svg></a>
-        </nav>
-      </header>
+  <header class="wrap masthead">
+    <a class="brand" href="#top" aria-label="Texadillo home">
+      <img src="assets/mark.svg" width="96" height="48" alt="">
+      <img src="assets/signature.svg" width="414" height="90" alt="Texadillo">
+    </a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+      <a class="repository" href="https://github.com/mkarpowi/texadillo" aria-label="GitHub repository"><svg aria-hidden="true"><use href="#github"/></svg><span>GitHub</span><svg class="external" aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+  </header>
 
-      <div class="wrap hero">
-        <div class="intro">
-          <h1>Write <span class="latex">L<span>a</span>T<span>e</span>X</span> <br><em>on the page.</em></h1>
-          <p>A LaTeX editor for Android tablets and phones. Tap a paragraph and write in it, while your equations and figures stay typeset.</p>
-          <div class="actions">
-            <a class="button" href="#install">Get Texadillo<svg aria-hidden="true"><use href="#down"/></svg></a>
-            <a class="text-link" href="https://github.com/mkarpowi/texadillo/releases/latest">Release notes<svg class="external" aria-hidden="true"><use href="#external"/></svg></a>
-          </div>
-          <div class="meta">Android with Termux <span>·</span> Ubuntu <span>·</span> Free</div>
-        </div>
-        <div class="tablet">
-          <div class="screen">
-            <img src="assets/page.webp" width="1280" height="1948" alt="A sample chapter, How a Dune Walks, in Texadillo: typeset text, a numbered equation and a diagram of a dune in the wind." fetchpriority="high">
-            <div class="gesture" aria-hidden="true"></div>
-          </div>
+  <main id="main">
+    <div class="wrap hero">
+      <div class="intro">
+        <h1>Write <span class="latex">L<span>a</span>T<span>e</span>X</span><br> <em>on the page.</em></h1>
+        <p>A quiet LaTeX editor for Android and Ubuntu. Tap a paragraph to edit it while your equations and figures stay typeset.</p>
+        <div class="actions">
+          <a class="button" href="#install">Get Texadillo<svg aria-hidden="true"><use href="#down"/></svg></a>
+          <a class="tour-link" href="#features"><svg aria-hidden="true"><use href="#play"/></svg>Take a tour</a>
         </div>
       </div>
+      <img class="illustration" src="assets/armadillo.webp" width="1536" height="1024"
+           srcset="assets/armadillo-small.webp 864w, assets/armadillo.webp 1536w"
+           sizes="(max-width: 760px) min(89vw, 460px), (max-width: 1150px) 47vw, min(45vw, 636px)"
+           alt="An armadillo reading an open book on a stack of volumes." fetchpriority="high">
     </div>
 
+    <div class="wrap divider" aria-hidden="true"><svg><use href="#spark"/></svg></div>
+    <ul class="wrap highlights">
+      <li>
+        <h2>Real LaTeX</h2>
+        <p>Use your own preamble, packages and fonts.</p>
+      </li>
+      <li>
+        <h2>Works offline</h2>
+        <p>Write, search and build PDFs on your device.</p>
+      </li>
+      <li>
+        <h2>Open source</h2>
+        <p>Free to use and modify under the MIT license.</p>
+      </li>
+    </ul>
+
     <section class="wrap tour" id="features" aria-labelledby="inside">
-      <figure class="reader"><img src="assets/writing.webp" width="780" height="1620" alt="The sample chapter with one paragraph open for writing."></figure>
+      <div class="orbit" aria-hidden="true"><svg><use href="#spark"/></svg><svg><use href="#spark"/></svg></div>
+      <figure class="reader"><img src="assets/page.webp" width="1280" height="1948" alt="How a Dune Walks, a typeset chapter with a numbered equation and a diagram." loading="lazy"></figure>
       <div class="selector">
         <h2 id="inside">Inside <em>Texadillo</em></h2>
         <details name="tour" open>
           <summary>Write in place</summary>
-          <p>Tap a paragraph and write in it, in the same type. Everything around it stays as LaTeX sets it. When you want all of the code, one switch shows the whole file.</p>
+          <p>Tap a paragraph to edit its source in the same typeface. The rest of the page stays typeset. Switch to LaTeX code in Settings to see the whole file.</p>
           <figure><img src="assets/writing.webp" width="780" height="1620" alt="A paragraph open for writing, above an equation and a drawn figure." loading="lazy"></figure>
         </details>
         <details name="tour">
-          <summary>See your equations</summary>
-          <p>LaTeX draws equations, figures and TikZ diagrams with your own preamble. Tap one and its code opens under the picture, which is drawn again as you type. A mistake is named with its line.</p>
+          <summary>Edit equations and figures</summary>
+          <p>Tap a formula or a TikZ diagram to open its code underneath. The preview updates as you type, using your document’s preamble. Errors point to the line that needs attention.</p>
           <figure><img src="assets/drawing.webp" width="780" height="1620" alt="A TikZ diagram in night colours, with its code open beneath it." loading="lazy"></figure>
         </details>
         <details name="tour">
           <summary>Keep a book together</summary>
-          <p>The side panel has your chapters, the outline and your other papers. Search finds words in every file and takes you to them. Rename a chapter and the document follows.</p>
+          <p>Browse chapters from the outline or search across every file. Rename a chapter and Texadillo updates the lines that include it.</p>
           <figure><img src="assets/files.webp" width="780" height="1620" alt="The side panel with four chapters of a sample book and another paper." loading="lazy"></figure>
         </details>
         <details name="tour">
           <summary>Save versions with Git</summary>
-          <p>See what changed, word by word, write a line about it and commit. Pull and push when you want to, to GitHub or any other server.</p>
+          <p>Review changes word by word and commit them from the side panel. Pull from or push to your Git server when you’re ready.</p>
           <figure><img src="assets/git.webp" width="780" height="1620" alt="Three changed files, ready to be committed as A calmer opening." loading="lazy"></figure>
         </details>
         <details name="tour">
           <summary>Talk through a passage</summary>
-          <p>Optionally, ask Claude or Codex for a change, by typing or aloud. You see every change in its place, and nothing enters your text until you tap <strong>Keep it</strong>. <a href="#sent">What is sent</a></p>
+          <p>Type or speak a request to Claude or Codex. Review the suggested changes in place before you tap <strong>Keep it</strong>. Talk is optional. <a href="#sent">What does it send?</a></p>
           <figure><img src="assets/talk.webp" width="780" height="1620" alt="A suggested cut marked in the first paragraph, with the choices Go back and Keep it." loading="lazy"></figure>
         </details>
         <details name="tour">
-          <summary>Or stay in the terminal</summary>
-          <p>The same file reads as text there too, without the markup. Move into a formula or a list and it turns into its code. The terminal and the page follow each other.</p>
+          <summary>Write in the terminal</summary>
+          <p>The terminal and the page follow the same file. Move into a formula to see its code. Press <kbd>Ctrl</kbd> + <kbd>S</kbd> to save and build the PDF in the background.</p>
           <figure><img src="assets/terminal.webp" width="780" height="1620" alt="The sample chapter as plain text in the terminal, with formulas written out in a line." loading="lazy"></figure>
         </details>
       </div>
@@ -105,17 +125,23 @@
       <div class="wrap split">
         <div>
           <h2 id="install-title">Get <em>Texadillo</em></h2>
-          <p>Free and open source. On Android it runs in Termux, a terminal app, with Ubuntu inside it. You don’t need root. LaTeX takes several hundred megabytes.</p>
+          <p>Choose your platform to get started. Allow several hundred megabytes for LaTeX if you’re installing it for the first time.</p>
+          <a class="notes" href="https://github.com/mkarpowi/texadillo/releases/latest">Release notes <svg class="external" aria-hidden="true"><use href="#external"/></svg></a>
         </div>
-        <div>
-          <details name="system" open>
-            <summary>On Android</summary>
+        <fieldset class="systems">
+          <legend class="visually-hidden">Operating system</legend>
+          <input class="visually-hidden" type="radio" name="system" value="android" id="android" aria-controls="android-steps" checked>
+          <label for="android"><svg aria-hidden="true"><use href="#phone"/></svg>Android</label>
+          <input class="visually-hidden" type="radio" name="system" value="ubuntu" id="ubuntu" aria-controls="ubuntu-steps">
+          <label for="ubuntu"><svg aria-hidden="true"><use href="#desktop"/></svg>Ubuntu</label>
+          <div id="android-steps">
+            <p>Texadillo runs in Ubuntu inside Termux. You don’t need to root your phone or tablet.</p>
             <ol>
-              <li>Install <a href="https://github.com/termux/termux-app#installation">Termux</a>, open it, and add Ubuntu:
+              <li>Install <a href="https://github.com/termux/termux-app#installation">Termux</a> and run these commands inside it to open Ubuntu.
                 <pre><code>pkg install -y proot-distro &amp;&amp;
 proot-distro install ubuntu &amp;&amp;
 proot-distro login ubuntu</code></pre></li>
-              <li>In Ubuntu, install LaTeX and Texadillo:
+              <li>In Ubuntu, install LaTeX and Texadillo.
                 <pre><code>apt update &amp;&amp;
 apt install -y git python3 latexmk poppler-utils \
   texlive-latex-extra texlive-science \
@@ -123,41 +149,40 @@ apt install -y git python3 latexmk poppler-utils \
 git clone https://github.com/mkarpowi/texadillo \
   ~/texadillo &amp;&amp;
 ln -s ~/texadillo/texadillo /usr/local/bin/</code></pre></li>
-              <li>Start a paper:
+              <li>Start a paper.
                 <pre><code>texadillo new "My first paper"</code></pre>
-                Press <kbd>Ctrl</kbd> <kbd>R</kbd> to open the page in your browser. Next time, <code>proot-distro login ubuntu</code> and <code>texadillo</code> take you back to where you stopped.</li>
+                Press <kbd>Ctrl</kbd> + <kbd>R</kbd> to open the page in your browser. Next time, run <code>proot-distro login ubuntu</code> and then <code>texadillo</code> to pick up where you left off.</li>
             </ol>
-          </details>
-          <details name="system">
-            <summary>On Ubuntu</summary>
+          </div>
+          <div id="ubuntu-steps">
+            <p>The package is for Ubuntu 22.04 and later. It hasn’t been tested on a desktop computer yet. <a href="https://github.com/mkarpowi/texadillo/issues">Share your experience</a>.</p>
             <ol>
-              <li>Download the package from <a href="https://github.com/mkarpowi/texadillo/releases/latest">GitHub Releases</a>. It is for Ubuntu 22.04 and later.</li>
-              <li>In the folder where it is, install it together with LaTeX:
+              <li>Download the <code>.deb</code> package from <a href="https://github.com/mkarpowi/texadillo/releases/latest">GitHub Releases</a>.</li>
+              <li>Open a terminal in the download folder and install the package together with LaTeX.
                 <pre><code>sudo apt install ./texadillo_*_all.deb</code></pre></li>
-              <li>Start a paper, then press <kbd>Ctrl</kbd> <kbd>R</kbd> for the page:
+              <li>Start a paper, then press <kbd>Ctrl</kbd> + <kbd>R</kbd> to open it in your browser.
                 <pre><code>texadillo new "My first paper"</code></pre></li>
             </ol>
-            <p>The package has not been tried on a desktop computer yet. <a href="https://github.com/mkarpowi/texadillo/issues">Tell us how it went</a>.</p>
-          </details>
-        </div>
+          </div>
+        </fieldset>
       </div>
     </section>
 
     <section class="wrap split questions" id="faq" aria-labelledby="questions-title">
-      <h2 id="questions-title">Questions</h2>
+      <h2 id="questions-title">Common <em>questions</em></h2>
       <div>
         <details>
           <summary>Can I use Texadillo offline?</summary>
-          <p>Yes. Writing, search, commits and making the PDF all work on your device, without an account. Talk needs a connection, and so do pull and push.</p>
+          <p>Yes. You can write, search, commit changes and build PDFs on your device without an account. Talk and syncing with a remote Git server need a connection.</p>
         </details>
         <details>
           <summary>Where are my files?</summary>
-          <p>In your own folders, as ordinary <code>.tex</code> files that any other editor can open. Unsaved text is copied every few seconds, because Android may stop Termux at any moment. The page is served by your device to itself, not to the network.</p>
+          <p>Your documents stay in your folders as ordinary <code>.tex</code> files. Texadillo makes a recovery copy every few seconds in case Android stops Termux. The browser page is served only on your device.</p>
         </details>
         <details id="sent">
           <summary>What does Talk send?</summary>
-          <p>Talk works through Claude Code or Codex, which you install and sign in to yourself. When you ask for something, your words go to Anthropic or OpenAI with the passage, the document’s title and a little of the text around it. If you mark nothing, the whole open file goes, without comments and the notes you have hidden.</p>
-          <p>Voice uses your browser’s speech recognition, which may send the sound to the browser’s maker. You can turn Talk off in Settings, and then none of this is there.</p>
+          <p>Talk requires a separate installation of Claude Code or Codex and a signed-in account. When you ask for a change, Anthropic or OpenAI receives your request, the selected passage, the document title and some surrounding text. If you select nothing, Talk sends the entire open file, excluding comment lines and hidden notes.</p>
+          <p>Voice may send audio and the text read aloud to your browser’s provider. You can turn Talk off in Settings.</p>
         </details>
         <details>
           <summary>Will it understand my document?</summary>
@@ -165,7 +190,7 @@ ln -s ~/texadillo/texadillo /usr/local/bin/</code></pre></li>
         </details>
         <details>
           <summary>How do I update Texadillo?</summary>
-          <p>On Android, in Ubuntu: <code>git -C ~/texadillo pull</code>. On an Ubuntu computer, install the <a href="https://github.com/mkarpowi/texadillo/releases/latest">latest package</a> over the old one. Your documents and settings stay.</p>
+          <p>On Android, run <code>git -C ~/texadillo pull</code> inside Ubuntu. On an Ubuntu computer, install the <a href="https://github.com/mkarpowi/texadillo/releases/latest">latest package</a> over the old one. Your documents and settings stay in place.</p>
         </details>
         <details>
           <summary>How do I report a problem?</summary>
@@ -175,8 +200,21 @@ ln -s ~/texadillo/texadillo /usr/local/bin/</code></pre></li>
     </section>
   </main>
 
+  <dialog id="gallery" aria-label="Texadillo tour">
+    <div class="controls">
+      <button class="previous" type="button" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <span></span>
+      <button class="next" type="button" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button class="close" type="button" aria-label="Close tour" autofocus><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <figure aria-live="polite">
+      <button class="zoom" type="button" aria-pressed="false" aria-label="Enlarge screenshot"><img src="assets/page.webp" loading="lazy" alt=""></button>
+      <figcaption></figcaption>
+    </figure>
+  </dialog>
+
   <footer class="wrap">
-    <a class="brand" href="#top"><img src="assets/signature.svg" width="414" height="90" alt="Texadillo home"></a>
+    <a class="brand" href="#top"><img src="assets/mark.svg" width="96" height="48" alt=""><img src="assets/signature.svg" width="414" height="90" alt="Texadillo home"></a>
     <div>
       <a href="https://mkarpowi.github.io/emdillo/">Emdillo, for Markdown</a>
       <a href="https://github.com/mkarpowi/texadillo/blob/main/LICENSE">MIT license</a>

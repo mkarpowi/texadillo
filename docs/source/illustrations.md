@@ -1,0 +1,23 @@
+# Homepage illustrations
+
+The two original illustrations were made with the built-in image generation tool. The site uses WebP at quality 0.86 and blends the white backgrounds into the paper color with CSS.
+
+## Armadillo
+
+The desktop image is [armadillo.webp](../assets/armadillo.webp) at 1536 × 1024. The smaller version is [armadillo-small.webp](../assets/armadillo-small.webp) at 864 × 576. The [sharing preview](../assets/preview.jpg) was rendered from the page at 1200 × 630.
+
+### Prompt
+
+Create a single beautiful editorial illustration for the hero of a minimalist literary software website. Wide landscape canvas 3:2, full illustration isolated on clean PURE WHITE background with ample white breathing room all around. Like a very finely detailed, confident vintage natural history steel engraving, or a masterful pen-and-ink bookplate, in deep charcoal-black ink and a single large flat muted vermilion orange sun (#e6673d). A striking full-body, realistic nine-banded ARMADILLO in side view FACING LEFT: pointed long snout, little black eye, tall alert ears, curved banded shell with intricate individual plates and gorgeous tactile crosshatched detail, a tapering ringed tail extending out and curling on the lower right. The armadillo is perched on the right half of two thick, old, slightly askew closed hardback books lying horizontally, and is leaning its head down towards the open, fanned pages of a large open book lying on top of the stack on the left. Its front claws rest on the open book. It looks curious, intelligent, quietly absorbed in reading. Natural, anatomically convincing, no clothes, no glasses, no cartoon or human traits. The handsome old books have deep near-black spines with a couple of simple light rules, cream page blocks with delicate hatched lines. A large unoutlined, lightly grainy solid orange sun disk rises directly behind the armadillo's upper left half, partly occluded by ears and shell, leaving a clear bold graphic arc of orange. A few delicate small black four-point sparkle stars, tiny dots and one very fine swooping dashed elliptical orbital arc in the white air around the subject, evoking mathematics and astronomy. Minimal sparse little sprigs of desert grasses on the ground by either side of the books and a small prickly pear cactus on the right, a little ink hatching for the cast shadow. Bold, centered, unified silhouette filling 90% of the width and 88% of height with no cropping. Visually sumptuous detailed analog ink line work, HIGH contrast with areas of solid black. No other background. No beige wash, no paper rectangle, no border, no gradient, no words, no lettering or labels, no watermark.
+
+## Pen, cactus and book
+
+The three illustrations share [vignettes.webp](../assets/vignettes.webp) at 864 × 288. The background positions in `.highlights` account for the spacing of the artwork.
+
+### Prompt
+
+Create a matching set of THREE BEAUTIFUL, completely separate, tiny spot illustrations in one very wide horizontal row on a PURE WHITE background. Panoramic 3:1 aspect ratio. A printmaker's set of vignettes for a literary typesetting app. Each is like a miniature natural history engraving in strong black pen-and-ink with judicious solid bold patches of black, minimal delicate hatching, clear iconic silhouettes, a few four-point sparkles, and a single bold splash of vermilion orange (#e65f30) on each one. They will be used at small size. The canvas is divided invisibly into THREE EQUAL square parts. Each image fits completely INSIDE its own square with white margin all around. All three are centered on exactly the same horizontal axis and visually equally sized. No dividers, no lines between them, no borders.
+LEFT THIRD: A gorgeous engraved black antique fountain pen nib with a short bit of black pen barrel, on a diagonal from top right to lower left. Its tip is writing one swooping curvy vermilion orange flourish of ink under it. A small black sparkle beside it.
+CENTER THIRD: A miniature Southwestern desert vignette of a tall black saguaro cactus with two arms on a small patch of ground with grass tufts, tiny mesas, and a large solid vermilion orange setting sun disk behind the cactus to its right.
+RIGHT THIRD: A thick open hardback book at a 3/4 angle, black cover, white pages fanning out with a few hatch marks, a bright vermilion orange ribbon bookmark falling out of the center crease towards the viewer. Three tiny black four-point sparkle stars above it.
+All three objects in a row evenly spaced, NO words, NO text, NO letters, NO decorative frame, no gray wash, no gradients. Beautiful charming crisp 19th century woodcuts that are simple and clear at small sizes.
