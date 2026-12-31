@@ -1,5 +1,7 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="logo/texadillo-dark.svg"><img src="logo/texadillo.svg" alt="Texadillo" width="420"></picture></h1>
 
+**[See it on its website](https://mkarpowi.github.io/texadillo/)**
+
 A quiet LaTeX editor for the terminal, made for writing on an Android phone or tablet in Termux, and packaged for Ubuntu. It is one Python file, using only the standard library, and it works offline and without X11.
 
 - **It reads as what LaTeX makes of it.** The preamble is a summary of the document, its packages and commands; formulas, tables, lists, captions and references read as text; a figure shows its file and caption. Move into a piece and it turns into its code; move out and it reads again. ^T switches the whole file to code and back. Comments, and any notes you name in the settings, are hidden and saved back exactly as they were.
@@ -71,21 +73,24 @@ The page and the terminal fit themselves to the screen: a phone upright or on it
 To set up a new Android device, install [Termux](https://github.com/termux/termux-app), then in it:
 
 ```
-pkg install proot-distro
-proot-distro install ubuntu
+pkg install -y proot-distro &&
+proot-distro install ubuntu &&
 proot-distro login ubuntu
 ```
 
 and in Ubuntu, where this logs you in as root, as `apt` needs:
 
 ```
-apt update
-apt install git python3 latexmk poppler-utils texlive-latex-extra texlive-fonts-recommended texlive-science
-git clone https://github.com/mkarpowi/texadillo ~/texadillo
-mkdir -p ~/.local/bin && ln -s ~/texadillo/texadillo ~/.local/bin/texadillo
+apt update &&
+apt install -y git python3 latexmk poppler-utils \
+  texlive-latex-extra texlive-science \
+  texlive-fonts-recommended &&
+git clone https://github.com/mkarpowi/texadillo \
+  ~/texadillo &&
+ln -s ~/texadillo/texadillo /usr/local/bin/
 ```
 
-If `texadillo` is not found, log in again, or add `~/.local/bin` to your `PATH`. Add whatever fonts and packages your documents use. If you work in Ubuntu as another user, run the last two lines as that user; fonts and packages for TeX can also go in that user's own `~/texmf`, without root. On Samsung devices, add Termux to Settings → Battery → Background usage limits → Never auto sleeping apps, so that Texadillo is not stopped while the browser is in front.
+Add whatever fonts and packages your documents use. If you work in Ubuntu as another user, clone Texadillo as that user and make the link with `sudo`; fonts and packages for TeX can also go in that user's own `~/texmf`, without root. On Samsung devices, add Termux to Settings → Battery → Background usage limits → Never auto sleeping apps, so that Texadillo is not stopped while the browser is in front.
 
 If something looks wrong on a screen, `~/.local/state/texadillo/screens.json` and `page-errors.txt` say what the browser reported. They stay on your device.
 
