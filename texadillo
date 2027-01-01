@@ -62,7 +62,7 @@ HOME = os.path.expanduser("~")
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "texadillo", "config")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texadillo")
 TERMUX = "/data/data/com.termux/files/usr"
-VERSION = "0.14.1"
+VERSION = "0.14.2"
 
 DEFAULTS = """\
 # All of this can be changed inside Texadillo: press ^L.
@@ -953,7 +953,7 @@ def doc_title(path, text):
 class Result:
     def __init__(self, root):
         self.root, self.pdf = root, os.path.splitext(root)[0] + ".pdf"
-        self.made, self.pages, self.errors, self.notes, self.secs = False, 0, [], [], 0
+        self.made, self.pages, self.errors, self.notes, self.secs, self.no = False, 0, [], [], 0, 0
         self.when = time.strftime("%H:%M")
 
 
@@ -2299,9 +2299,31 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 %(script)s
 </script></body></html>"""
 
+PRINT = r"""<!doctype html><html lang=en class="%(theme)s"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="only light"><title>%(title)s</title><style>
+:root{--back:#e7e4dc;--bar:#fff;--ink:#1a1917;--soft:#67625a;--a:#b93d16}html.dark{--back:#151412;--bar:#211f1c;--ink:#ece7dd;--soft:#a8a196;--a:#ff8a66}
+@media(prefers-color-scheme:dark){html.auto{--back:#151412;--bar:#211f1c;--ink:#ece7dd;--soft:#a8a196;--a:#ff8a66}}
+body{margin:0;background:var(--back);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:14px;min-height:52px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:var(--bar)}
+b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#n{flex:1;color:var(--soft);white-space:nowrap}a{color:var(--a);font-weight:600;text-decoration:none;padding:13px 0}a:focus-visible{outline:2px solid}
+main{max-width:860px;margin:0 auto;padding:14px 10px 40px}img{display:block;width:100%%;height:auto;margin:0 0 14px;background:#fff;color:#67625a;box-shadow:0 1px 5px rgba(0,0,0,.18)}p{padding:20vh 16px;text-align:center}
+@media print{header{display:none}main{max-width:none;padding:0}img{margin:0;box-shadow:none;break-after:page}}
+</style><script>
+document.addEventListener('error',function(ev){ // LaTeX may be writing it at this moment: once more, a little later
+ var t=ev.target,k=+(t.src||'').split('&')[1]||0;if(t.tagName==='IMG'&&k<20)setTimeout(function(){t.src=t.src.split('&')[0]+'&'+(k+1)},800)},true);
+</script><header><b>%(title)s</b><span id=n></span><a href="%(file)s" download>Download</a></header><main>%(leaves)s</main><script>
+var I=document.images,n=document.getElementById('n'),due=0,at=0,part=0,wide=innerWidth;
+function where(){due=0;if(!I.length||innerWidth!==wide)return;for(at=0;at<I.length-1&&I[at].getBoundingClientRect().bottom<innerHeight/2;)at++;
+ var r=I[at].getBoundingClientRect();part=(innerHeight/2-r.top)/r.height;n.textContent=(at+1)+' / %(count)s'}
+addEventListener('scroll',function(){if(!due)due=requestAnimationFrame(where)},{passive:true});
+addEventListener('resize',function(){ // turned or unfolded: the same place stays in the middle
+ if(innerWidth!==wide&&I.length){wide=innerWidth;var r=I[at].getBoundingClientRect();scrollBy(0,r.top+part*r.height-innerHeight/2)}where()});where();
+document.addEventListener('visibilitychange',function(){ // come back to after another one was made
+ if(!document.hidden)fetch('%(name)s/now').then(function(r){return r.ok?r.text():''}).then(function(t){if(t&&t!=='%(now)s')location.reload()},function(){})});
+</script></html>"""
+
 SCRIPT = r"""(function(){
 var D=document,W=window,R=D.documentElement,P=$('p'),me=(Math.random()+'').slice(2,10),
- E={},B=[],ed=null,count=0,Q=[],busy=false,was='',shift=false,choice=['','','quick'],offer=[],asked=false,talk=null,picked=null,hear=null,fading=0,drawing=0,later=null;
+ E={},B=[],ed=null,count=0,Q=[],busy=false,was='',shift=false,choice=['','','quick'],offer=[],asked=false,talk=null,picked=null,hear=null,fading=0,drawing=0,later=null,waits=0,made=null;
 function $(i){return D.getElementById(i)}
 function keep(k,v){try{if(v===undefined)return W.localStorage.getItem(k);W.localStorage.setItem(k,v)}catch(e){}return null}
 function each(l,f){for(var i=0;i<l.length;i++)f(l[i],i)}
@@ -2399,7 +2421,7 @@ function say(t,acts,stay){ // a line at the foot of the page, now and then with 
  if(!stay)saying=W.setTimeout(function(){say('')},acts?14000:7000)}
 function copy(t){function no(){say('It could not be copied')}try{W.navigator.clipboard.writeText(t).then(function(){say('Copied')},no)}catch(e){no()}}
 function refused(r,again){ // another program has written the file: which one is it to be?
- function take(w){return function(){stop();save(false,w,again)}}
+ function take(w){return function(){stop();save(w,again)}}
  if(r.outside)say(r.why,[['Keep mine',take('mine')],['Take theirs',take('theirs')]],true);else say(r.why)}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 
@@ -2778,7 +2800,7 @@ function update(d){
  if(d.talks===has('alone')){flag('alone',!d.talks);if(d.talks&&has('sizing'))models()}$('lo1').value=d.talks?'on':'off';
  $('wf').textContent=(d.dirty?'• ':'')+path.split('/').pop();$('wo').textContent=d.words+' words';$('wp').textContent=d.pdf;$('w').className=/✗/.test(d.pdf)?'bad':/…/.test(d.pdf)?'busy':'';$('sv').hidden=!d.dirty;
  if(goal&&d.went===goal.id||first&&!goal){was=d.at;arrive()}else if(d.at!==was&&!goal){was=d.at;if(!ed&&!talk)follow()}
- if(first||saved)fetch1();if(!$('fb').hidden)look1(false)}
+ if(first||saved)fetch1();if(!$('fb').hidden)look1(false);made=d.made;printed()}
 function follow(){var c=P.querySelector('.c'),r,h=W.innerHeight;if(!c)return;r=c.getBoundingClientRect();
  if(r.top<Math.max(h*.12,64/least)||r.bottom>h*.72)W.scrollTo({top:W.scrollY+r.top-h*.4,behavior:'smooth'})}
 
@@ -3007,11 +3029,17 @@ D.addEventListener('keydown',function(ev){
  else if(k==='\\'&&!talk){ev.preventDefault();panel(!shown1())}
  else if(k==='/'){ev.preventDefault();code()}
  else if(k==='='||k==='+'||k==='-'){ev.preventDefault();resize(Math.max(14,Math.min(36,size+(k==='-'?-1:1))),wide);settled()}
- else if(k==='s'){ev.preventDefault();save(false)}else if(k==='p'){ev.preventDefault();save(true)}
+ else if(k==='s'){ev.preventDefault();save()}else if(k==='p'){ev.preventDefault();print()}
  else if(k==='k'){ev.preventDefault();begin()}
  else if(k==='m'&&talk&&chat){ev.preventDefault();mute(!muted)}
  else if(!ed&&(k==='z'||k==='y')){ev.preventDefault();if(!talk)undo(k==='z')}});
-function save(show,take,then){if(ed&&!talk)flush(ed);send({'do':'save',show:show,take:take},function(r){if(!r.ok)refused(r,then);else{say('');if(then)then()}})}
+function save(take,then){if(ed&&!talk)flush(ed);send({'do':'save',take:take},function(r){if(!r.ok)refused(r,then);else{say('');if(then)then()}})}
+function print(){ // save, make the PDF, and say what became of it
+ if(ed&&!talk)flush(ed);say('Making the PDF…',null,true);
+ send({'do':'save',pdf:true},function(r){if(!r.ok)refused(r,print);else if(r.no){waits=r.no;printed()}else say(r.note,null,true)})}
+function printed(){var m=made,l=[];if(!waits||!m||m.no<waits)return;waits=0;
+ if(m.open)l.push(['Open',function(){var u='pdf/'+m.open;if(!W.open(u,'_blank'))W.location.href=u}]);
+ if(m.go)l.push(['Go to the error',mistake]);l.push(['Close',function(){}]);say(m.said,l,true)}
 function tap(i,f){$(i).addEventListener('mousedown',still);$(i).addEventListener('click',f)}
 function at1(i,f){$(i).addEventListener('click',f)}
 tap('z',function(){sizing(!has('sizing'))});tap('pen',pen);tap('dn',stop);at1('bs',function(){panel(!shown1())});at1('sx',function(){panel(false)});at1('veil',function(){panel(false)});at1('bf',function(){find($('fb').hidden)});
@@ -3030,7 +3058,7 @@ at1('fx',function(){find(false)});tap('fu',function(){step(-1)});tap('fd',functi
 var KIT={i:function(){wrap('\\emph{','}')},b:function(){wrap('\\textbf{','}')},h:heading,l:list,m:function(){wrap('$','$')},n:more,u:function(){undo(true)},r:function(){undo(false)},a:function(){begin()}};
 each($('kit').querySelectorAll('[data-k]'),function(b){b.addEventListener('mousedown',still);b.addEventListener('click',function(){if(ed&&!ed.bad)KIT[b.getAttribute('data-k')]()})});
 each($('lc').children,function(b){b.addEventListener('click',function(){looks('theme',b.getAttribute('data-v'));colours()})});if(DARK&&DARK.addEventListener)DARK.addEventListener('change',colours);
-at1('lt1',function(){note();looks('face',LK.face==='sans'?'':'sans');colours();measure();fit();back()});at1('lk',function(){sizing(false);code()});at1('lm',function(){sizing(false);save(true)});
+at1('lt1',function(){note();looks('face',LK.face==='sans'?'':'sans');colours();measure();fit();back()});at1('lk',function(){sizing(false);code()});at1('lm',function(){sizing(false);print()});
 $('lo1').addEventListener('change',function(){if(talk)end(false);choose({use:$('lo1').value})});tap('kx',function(){if(talk){talk.mark='';chip()}});tap('kc',function(){var g=talk;g.at=(g.at+1)%g.parts.length;see(g.parts[g.at].e);signs()});
 [0,1,2].forEach(function(i){tap('o'+i,function(){resize(PLAN[i][0],PLAN[i][1]);settled()})});
 $('ls').addEventListener('input',function(){var v=+$('ls').value;soon(function(){resize(v,wide)})});
@@ -3038,7 +3066,7 @@ $('lw').addEventListener('input',function(){var v=+$('lw').value;soon(function()
 $('ls').addEventListener('change',settle);$('lw').addEventListener('change',settle);grip('gl',-1);grip('gr',1);
 W.addEventListener('resize',function(){turned();var d=LK.pin==='1'&&has('wide');if(d!==has('dock')&&(has('dock')||has('panel')||d&&LK.dock==='1')){var k=LK.dock;panel(d);LK.dock=k}if(talk)see(talk.whole?(talk.parts[Math.max(0,talk.at)]||{}).e:talk.e)});if(W.visualViewport)W.visualViewport.addEventListener('resize',turned);
 W.addEventListener('scroll',function(){scrolled();W.clearTimeout(resting);resting=W.setTimeout(note,Math.max(120,quiet-new Date()))});
-tap('sv',function(){save(false)});tap('t',function(){if(talk)end(false);else begin()});tap('pill',function(){begin()});
+tap('sv',function(){save()});tap('t',function(){if(talk)end(false);else begin()});tap('pill',function(){begin()});
 tap('go',function(){if(talk&&talk.open&&!$('q').value.trim())halt();else ask()});tap('ok',function(){end(true)});tap('no',function(){end(false)});tap('m',function(){if(speaking){hush();listen();signs();return}if(!chat&&muted)mute(false);voice(!chat);keep('inkVoice',chat?'1':'')});tap('u',function(){mute(!muted)}); // a tap while it speaks: your turn
 tap('y',function(){var l=tongues();keep('inkTongue',l[(l.indexOf(tongue())+1)%l.length]);voice(true)});
 $('ly').addEventListener('change',function(){keep('inkTongue',$('ly').value);mouths();signs()});$('lv').addEventListener('change',function(){keep('inkRead.'+stem(tongue()),$('lv').value);sample()});
@@ -3682,6 +3710,7 @@ class Page:
         self.made, self.region, self.todo, self.touched = (None, None), None, collections.deque(), 0
         self.agent, self.leaving, self.talk = None, None, {}
         self.read, self.reviews, self.went, self.git = {}, {}, "", None
+        self.asked, self.ready, self.prints, self.drawing = None, None, {}, threading.Semaphore(2)
         token, page = os.urandom(12).hex(), self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -3737,7 +3766,10 @@ class Page:
             else:
                 r.update(version=b.version, moved=True, lo=lo, hi=lo + r["text"].count("\n"))
         pdf = ed.pdf_state()
-        key = (b.path, b.version, b.row, b.col, root, b.dirty, pdf, self.went, tuple(self.region.items()) if self.region else None)
+        done = self.asked and ed.builder.last.get(self.asked[1])
+        if done and done.no >= self.asked[0]:
+            self.asked, self.ready = None, self.verdict(ed, done)
+        key = (b.path, b.version, b.row, b.col, root, b.dirty, pdf, self.went, self.ready and self.ready["no"], tuple(self.region.items()) if self.region else None)
         if self.state and self.state["buffer"] is b and self.state["key"] == key:
             press = self.press
             if press and press.root == root and press.touched():
@@ -3832,7 +3864,7 @@ class Page:
             order, rows, fresh = ["empty"], [[n, n, False]], {"empty": ["<p class=n>\u200b</p>", "p", st["lines"][n]]}
         return {"order": order, "rows": rows, "html": fresh, "title": st["title"], "at": f"{st['path']}:{st['row']}:{st['col']}", "words": st["words"],
                 "dirty": st["dirty"], "pdf": st["pdf"], "live": "".join(live) if r and r["kind"] == "m" else None, "look": self.look(), "choice": [*whom(self.cfg), "careful" if self.cfg.careful else "quick"],
-                "path": st["path"], "went": st["went"], "talks": self.cfg.talk, "tikz": bool(self.press and self.press.tikz)}
+                "path": st["path"], "went": st["went"], "made": self.ready, "talks": self.cfg.talk, "tikz": bool(self.press and self.press.tikz)}
 
     def look(self):
         """Fonts, colours and headings, as style. What was seen last time serves until LaTeX has answered."""
@@ -3978,6 +4010,52 @@ class Page:
                 break
         return out[:100]
 
+    # -- the PDF, when the page asked for it
+    def verdict(self, ed, r):
+        """What became of it, in words, and where to see it."""
+        pages, wrong = some(r.pages, "page"), ""
+        if r.errors:
+            f, l, text = r.errors[0]
+            wrong = text.rstrip(".") + (f" ({os.path.basename(f)}, line {l})" if f else "")
+        if not r.made:
+            said = f"There is no new PDF. {wrong or 'LaTeX did not say why'}"
+        elif r.errors:
+            said = f"The PDF is made, but LaTeX found {some(len(r.errors), 'error')}. " + ("The first: " if len(r.errors) > 1 else "") + wrong
+        else:
+            said = "The PDF is ready" + (f": {pages}" if r.pages else "")
+            if r.notes:
+                said += f". Not defined: {', '.join(r.notes[:3])}" + ("…" if len(r.notes) > 3 else "")
+        name = hashlib.sha1(r.pdf.encode("utf-8", "surrogateescape")).hexdigest()[:12]
+        if r.made:
+            self.prints[name] = r.pdf
+        return {"no": r.no, "said": said, "open": name if r.made else "", "go": bool(ed.places(r))}
+
+    def print(self, req, name, what, stamp):
+        """The PDF page by page, as pictures: many a browser on a phone cannot show one itself."""
+        import html, urllib.parse
+        pdf, title = self.prints[name], os.path.basename(self.prints[name])
+        try:
+            now = str(os.stat(pdf).st_mtime_ns)
+            if what == "now":
+                return self.reply(req, "text/plain", now.encode())
+            if what.endswith(".pdf"):
+                with open(pdf, "rb") as f:
+                    return self.reply(req, "application/pdf", f.read())
+            if what:
+                with self.drawing:  # a phone stops an app with too many programs
+                    p = subprocess.run(["pdftocairo", "-svg", "-f", what[:-4], "-l", what[:-4], pdf, "-"], capture_output=True, timeout=60)
+                return self.reply(req, "image/svg+xml", p.stdout, True) if p.returncode == 0 and p.stdout else self.reply(req, None, b"")
+            told = subprocess.run(["pdfinfo", "-f", "1", "-l", "99999", pdf], capture_output=True, text=True, errors="replace", timeout=60).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return self.reply(req, None, b"")
+        turned = {n for n, a in re.findall(r"^Page +(\d+) rot: +(\d+)", told, re.M) if a in ("90", "270")}
+        sizes = [(n, *((h, w) if n in turned else (w, h))) for n, w, h in re.findall(r"^Page +(\d+) size: +([\d.]+) x ([\d.]+)", told, re.M)]
+        leaves = "".join(f'<img loading=lazy id=p{n} alt="Page {n}" width={float(w):.0f} height={float(h):.0f} src="{name}/{n}.svg?{now}">' for n, w, h in sizes)
+        self.reply(req, "text/html; charset=utf-8", (PRINT % {
+            "title": html.escape(title), "file": f"{name}/{urllib.parse.quote(title, errors='surrogateescape')}", "name": name, "now": now, "count": len(sizes),
+            "theme": {"night": "dark", "auto": "auto"}.get(self.looks().get("theme"), ""),
+            "leaves": leaves or "<p>LaTeX is writing this PDF just now. It will be here in a moment.<meta http-equiv=refresh content=2>"}).encode("utf-8", "replace"))
+
     # -- the server
     def reply(self, req, kind, body, keep=False):
         req.send_response(200 if kind else 404)
@@ -3999,6 +4077,9 @@ class Page:
         if path in ("files", "search"):  # these only read, and may take a moment too
             import urllib.parse
             return self.reply(req, "application/json", json.dumps(self.files() if path == "files" else self.search(urllib.parse.unquote(who))).encode("utf-8", "replace"))
+        m = re.fullmatch(r"pdf/([0-9a-f]{12})(?:/(\d{1,5}\.svg|now|[^/]+\.pdf))?", path)
+        if m and m[1] in self.prints:
+            return self.print(req, m[1], m[2] or "", who)
         if path == "git":
             return self.reply(req, "application/json", json.dumps(self.versions({"what": "state"})).encode())
         if re.fullmatch(r"font/[0-3]", path) and self.press:
@@ -4193,7 +4274,14 @@ class Page:
                 return self.OUTSIDE
             if take == "r":
                 self.region = None
-            return None if ed.make(bool(m.get("show")), take) else ed.msg
+            if not ed.make(False, take):
+                return ed.msg
+            if not m.get("pdf"):
+                return None
+            if not ed.root:
+                return {"ok": True, "note": ed.msg}
+            self.asked = ed.builder.asked, ed.root
+            return {"ok": True, "no": ed.builder.asked}
         if what == "store":  # to the file only, without a PDF
             if m.get("git") and not b.dirty:  # looking at Git should leave deletions alone
                 return None
@@ -4800,9 +4888,11 @@ class Builder:
     """Makes PDFs in the background, one at a time."""
     def __init__(self, wake):
         self.wake, self.lock, self.busy, self.next, self.fresh, self.last = wake, threading.Lock(), None, None, None, {}
+        self.asked = 0  # how often; a result says up to which of them it counts
 
     def request(self, root):
         with self.lock:
+            self.asked += 1
             if self.busy:
                 self.next = root
                 return
@@ -4811,12 +4901,14 @@ class Builder:
 
     def run(self):
         while True:
-            root = self.busy
+            with self.lock:
+                root, no = self.busy, self.asked
             try:
                 r = build(root)
             except Exception as e:  # the editor must survive whatever happens here
                 r = Result(root)
                 r.errors = [(None, 0, f"{type(e).__name__}: {e}")]
+            r.no = no
             with self.lock:
                 self.last[root] = r
                 self.busy, self.next = self.next, None
@@ -5563,10 +5655,13 @@ class Editor:
             d = self.git.state(folder, log=0)
             return "git push did not work" if self.outside(["push"] if d["up"] else ["push", "-u", self.git.server(d), "HEAD"]) else "Pushed"
 
+    def places(self, r):
+        """The errors in the document's own files, where one can go."""
+        return [e for e in (r.errors if r else []) if e[0] and os.path.isfile(e[0]) and e[0].startswith(os.path.dirname(r.root) + "/")]
+
     def next_error(self):
         r = self.builder.last.get(self.root)
-        errors = [e for e in (r.errors if r else []) if e[0] and os.path.isfile(e[0])
-                  and e[0].startswith(os.path.dirname(self.root) + "/")]
+        errors = self.places(r)
         if not errors:
             self.msg = r.errors[0][2] if r and r.errors else "No errors"
             return

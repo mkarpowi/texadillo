@@ -1,3 +1,13 @@
+texadillo (0.14.2) noble; urgency=medium
+
+  * Make PDF on the page, or Ctrl+P there, says that the PDF is being made,
+    when it is ready and how many pages it has, or what is wrong and in which
+    line.
+  * Open shows the PDF in the browser, page by page, and can download it. No
+    PDF viewer and no Android setting is needed.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Fri, 01 Jan 2027 20:43:39 +0100
+
 texadillo (0.14.1) noble; urgency=medium
 
   * Protect saved files, pending recovery copies and deleted chapters.

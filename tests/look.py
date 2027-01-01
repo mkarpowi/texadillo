@@ -1,6 +1,6 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, git, write, draw, code, keys, looks, bar, sizes, card, talk, passages. Without a name, all of them."""
-import json, os, subprocess, sys, time
+Parts: panel, git, write, draw, code, pdf, keys, looks, bar, sizes, card, talk, passages. Without a name, all of them."""
+import json, os, subprocess, sys, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Browser, Stage
 from book import FILES, ONE
@@ -538,6 +538,86 @@ def part_code():
     b.wait("/^1\\/1/.test(document.getElementById('n').textContent)", 5)
     ok("a tap on the errors goes to the first", "Unknown command \\wrong" in text(b, "#n"), text(b, "#n"))
     same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+
+def part_pdf():
+    s, b = start("boats/boats.tex")
+    viewer = []
+    s.t.open_pdf = lambda pdf: viewer.append(pdf) or ""
+    paper = s.read("boats/boats.tex")
+    buttons = lambda: b.js("[].map.call(document.querySelectorAll('#n button'),function(e){return e.textContent})")
+    b.js("window.open=function(u){window.went=u;return {}}")
+    b.tap("#z")
+    b.tap("#lm")
+    b.wait("document.querySelector('#n').textContent==='Making the PDF…'", 5)
+    b.wait("/ready/.test(document.querySelector('#n').textContent)", 60)
+    same("it says that the PDF is there", (text(b, "#n span"), buttons()), ("The PDF is ready: 1 page", ["Open", "Close"]))
+    click_text(b, "#n button", "Open")
+    at = b.js("window.went")
+    ok("and where, without another app", at and at.startswith("pdf/") and not viewer, (at, viewer))
+    ok("the message is gone then", not visible(b, "#n"))
+
+    # something is wrong, and there is a PDF all the same
+    def change(new):
+        with open(s.path("boats/boats.tex"), "w") as f:
+            f.write(new)
+        s.wait(lambda: s.text() == new, 10, "for the new text")
+    change(paper.replace("We waited.", "We waited \\nonsense{}, as in \\ref{ever}."))
+    b.key("p", mods=2)
+    b.wait("/found/.test(document.querySelector('#n').textContent)", 60)
+    same("what is wrong, and where", (text(b, "#n span"), buttons()), ("The PDF is made, but LaTeX found 1 error. Unknown command \\nonsense (boats.tex, line 9)", ["Open", "Go to the error", "Close"]))
+    click_text(b, "#n button", "Go to")
+    b.wait("/^1\\/1/.test(document.querySelector('#n').textContent)", 10)
+    same("there it is", s.ed.buf.file_line(), 8)
+    change(paper.replace("We waited.", "We waited, as in \\ref{ever}."))
+    b.key("p", mods=2)
+    b.wait("/ready/.test(document.querySelector('#n').textContent)", 60)
+    same("a reference to nothing", text(b, "#n span"), "The PDF is ready: 1 page. Not defined: reference ever")
+    click_text(b, "#n button", "Close")
+    ok("closed", not visible(b, "#n"))
+
+    # asked again while the last one is still being made: the answer is for the later one
+    one, two = s.do("save", pdf=True)["no"], s.do("save", pdf=True)["no"]
+    s.wait(lambda: s.ed.page.ready["no"] >= two, 60)
+    same("each time counts", (two - one, s.ed.page.asked), (1, None))
+
+    # the page that shows it
+    b.go(s.url + at)
+    b.wait("document.images.length===1&&document.images[0].complete&&document.images[0].naturalWidth>0", 20)
+    same("the page, its name and its number", (b.js("document.title"), text(b, "#n")), ("boats.pdf", "1 / 1"))
+    ok("as wide as the screen, and no wider", b.js("document.images[0].getBoundingClientRect().width>innerWidth*.9&&document.documentElement.scrollWidth<=innerWidth"))
+    get = lambda what: urllib.request.urlopen(s.url + what, timeout=30).read()
+    ok("the file itself", get(b.js("document.querySelector('a').getAttribute('href')").join(("pdf/", ""))).startswith(b"%PDF"))
+    for what in ("pdf/000000000000", at + "/2.svg", at + "/../x.pdf"):
+        try:
+            get(what)
+            ok("nothing else is given out", False, what)
+        except urllib.error.HTTPError as e:
+            same("nothing else is given out", e.code, 404)
+    b.js("window.old=1")
+    change(paper.replace("We waited.", "We waited.\\newpage And waited."))
+    no = s.do("save", pdf=True)["no"]
+    s.wait(lambda: s.ed.page.ready["no"] >= no, 60)
+    b.js("document.dispatchEvent(new Event('visibilitychange'))")
+    b.wait("!window.old&&document.images.length===2", 20)
+    ok("a newer one, when one comes back", True)
+    b.js("document.images[1].scrollIntoView()")
+    b.wait("document.querySelector('#n').textContent==='2 / 2'", 5)
+    b.screen(915, 412, True)
+    b.wait("innerWidth===915", 5)
+    time.sleep(.3)
+    same("turned, and still on that page", text(b, "#n"), "2 / 2")
+    b.screen(412, 915, True)
+
+    # no PDF at all
+    change(paper.replace("{article}", "{nosuchclass}"))
+    b.go(s.url)
+    b.wait("document.querySelectorAll('#p>*').length>0")
+    b.key("p", mods=2)
+    b.wait("/no new PDF/.test(document.querySelector('#n').textContent)", 60)
+    ok("nothing to open then", "nosuchclass" in text(b, "#n span") and "Open" not in buttons(), (text(b, "#n span"), buttons()))
+    same("no errors on the page", b.errors, [])
     b.close(), s.close()
 
 
