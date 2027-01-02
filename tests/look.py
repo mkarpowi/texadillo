@@ -1170,8 +1170,9 @@ def part_whole():
 
 
 MOUTH = """window.said=[];window.SpeechSynthesisUtterance=function(t){this.text=t};
-Object.defineProperty(window,'speechSynthesis',{value:{getVoices:function(){return[{name:'Robot',voiceURI:'robot',lang:'en-GB'}]},cancel:function(){},speak:function(u){said.push(u.text);setTimeout(function(){u.onend()},20)}}});
-Object.defineProperty(navigator,'languages',{get:function(){return['en-GB','pl-PL']}});"""
+Object.defineProperty(window,'speechSynthesis',{value:{getVoices:function(){return[{name:'Robot',voiceURI:'robot',lang:'en-GB'}]},cancel:function(){},speak:function(u){said.push(u.text);window.pace=u.rate;setTimeout(function(){u.onend()},20)}}});
+Object.defineProperty(navigator,'languages',{get:function(){return['en-GB','pl-PL']}});
+window.Audio=function(){return window.tape=document.createElement('audio')};"""
 
 
 def part_voice():
@@ -1220,6 +1221,11 @@ def part_voice():
         b.js("document.getElementById('l').scrollTop=1e4")
         same(f"the settings with a key at {w}", b.js(SEEN % "'#l'"), [])
     b.screen(412, 915, True)
+    n = len(el.said)
+    same("it reads as fast as the voice speaks", (b.js("document.getElementById('lx').value"), b.js("tape.playbackRate")), ("1", 1))
+    b.js("(function(){var e=document.getElementById('lx');e.value='1.35';e.dispatchEvent(new Event('change'))})()")
+    heard(n + 1, "for the sample of the speed")
+    same("or faster, and one hears how fast", b.wait("tape.playbackRate!==1&&[tape.playbackRate,tape.preservesPitch]", 5), [1.35, True])
     # it is there the next time, and reads the answers
     again()
     b.tap("#t")
@@ -1231,6 +1237,7 @@ def part_voice():
     same("the answer is read by the voice that was chosen", (el.said[-1]["text"], el.said[-1]["voice"]), ("It is a quiet opening. I would keep it.", "voiceZoe02"))
     b.wait("document.querySelector('#m span').textContent==='Listening'", 8)
     same("and the browser's own is silent", b.js("said"), [])
+    same("the speed is kept", b.js("tape.playbackRate"), 1.35)
     # a long one, and one's own turn in the middle of it
     long = [f"This is sentence number {i}, and it goes on for a little while so that it takes some time to say." for i in range(30)]
     Parrot.says[:], n = [" ".join(long)], len(el.said)
@@ -1250,6 +1257,7 @@ def part_voice():
     b.wait("document.getElementById('n').textContent==='ElevenLabs: Quota exceeded. The browser reads meanwhile.'", 8)
     b.wait("document.querySelector('#m span').textContent==='Listening'&&said.length>0", 8)
     spoken, failed = b.js("said"), el.said[-1]["text"]
+    same("as fast as the other", b.js("pace"), 1.35)
     same("the browser reads on from there, and nothing is left out", "".join(spoken), " ".join(long[:8])[" ".join(long[:8]).index(failed):])
     # the browser's own again
     b.tap("#no")

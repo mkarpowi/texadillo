@@ -65,7 +65,7 @@ CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "t
 ELEVENKEY = os.path.join(os.path.dirname(CONFIG), "elevenlabs.key")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texadillo")
 TERMUX = "/data/data/com.termux/files/usr"
-VERSION = "0.14.2"
+VERSION = "0.14.3"
 
 DEFAULTS = """\
 # All of this can be changed inside Texadillo: press ^L.
@@ -2297,6 +2297,7 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 <label class=row id=lh><span>Talk</span><select id=lo1><option value=on>On</option><option value=off>Off, only read and write</option></select></label>
 <label class="row tk"><span>With</span><select id=la></select></label><label class="row tk"><span>Answers</span><select id=lq><option value=quick>Quick</option><option value=careful>Careful, takes longer</option></select></label>
 <label id=lt class="row tk"><span>You speak</span><select id=ly></select></label><label id=lu class="row tk"><span>Voice</span><select id=lv></select></label>
+<label id=lw1 class="row tk"><span>Speed</span><select id=lx><option value=0.7>0.7, slow</option><option value=0.8>0.8</option><option value=0.9>0.9</option><option value=1>1, as the voice speaks</option><option value=1.1>1.1</option><option value=1.2>1.2</option><option value=1.35>1.35</option><option value=1.5>1.5</option><option value=1.75>1.75, fast</option></select></label>
 <div id=le class=tk><div class=row><span>ElevenLabs</span><input id=lf type=password autocomplete=off autocapitalize=off spellcheck=false placeholder="Paste your API key" aria-label="Your ElevenLabs API key"><button id=lj>Add</button></div><small>Natural voices, with your own key. What is read aloud is sent to ElevenLabs, which may charge you for it.</small></div>
 <div class="row tk"><button id=lz>Start a new conversation</button></div></div></div>
 <div id=n role=status hidden></div><script>var INK=%(mine)s,LOOK=%(looks)s;</script><script>
@@ -2984,9 +2985,10 @@ function mouths(){
  put($('ly'),l.map(function(x){var n=x;try{n=new Intl.DisplayNames([x],{type:'language'}).of(x.slice(0,2))}catch(e){}return option(x,n.charAt(0).toUpperCase()+n.slice(1))}).join(''),t);
  put($('lv'),option('',a.length||theirs.length||reads?"The browser's usual voice":'The browser offers no choice')+a.map(function(v){return option(v.voiceURI,v.name+(v.localService===false?', uses the internet':''))}).join('')
   +(theirs.length||reads?'<optgroup label="ElevenLabs">'+(theirs.length?theirs:[reads]).map(function(v){return option('eleven:'+v[0],v[1])}).join('')+'</optgroup>':''),reads?'eleven:'+reads[0]:r?r.voiceURI:'');$('lv').disabled=!a.length&&!theirs.length&&!reads;
- $('le').style.display=ears()?'':'none';$('lf').hidden=keyed;$('lj').textContent=keyed?'Remove the key':'Add'}
+ $('lx').value=String(rate());$('le').style.display=$('lw1').style.display=ears()?'':'none';$('lf').hidden=keyed;$('lj').textContent=keyed?'Remove the key':'Add'}
 // the voices of ElevenLabs: the program has the key and asks for the sound; one voice reads in every language
 var theirs=[],keyed=false,player=null,grudge='';
+function rate(){var r=+keep('inkRate');return r>=.5&&r<=2?r:1} // how fast either of them reads; the pitch stays
 function ring(m,f){
  var x=new XMLHttpRequest();x.open('POST','voice');x.responseType='arraybuffer';x.timeout=20000;
  x.onload=function(){var r;if(/^audio/.test(x.getResponseHeader('Content-Type')))r={ok:true,sound:x.response};else try{r=JSON.parse(new TextDecoder().decode(x.response))}catch(e){r={ok:false,why:'Texadillo did not understand'}}f(r)};
@@ -3012,8 +3014,8 @@ function speak(s,lang,anyway){ // sentence by sentence: browsers lose their voic
   function on(fine){if(once)return;once=true;W.URL.revokeObjectURL(u);if(t!==turn)return;W.clearTimeout(watch);if(fine){grudge='';play(n+1)}else instead(n,'The sound could not be played')}
   fetch1(n+1);u=W.URL.createObjectURL(new W.Blob([g.got.sound],{type:'audio/mpeg'}));player=player||new W.Audio();
   player.onended=function(){on(true)};player.onerror=function(){on(false)};watch=W.setTimeout(function(){on(false)},8000);
-  player.onloadedmetadata=function(){if(t!==turn||once)return;W.clearTimeout(watch);watch=W.setTimeout(function(){on(true)},(player.duration||60)*1000+5000)};
-  player.src=u;p=player.play();if(p&&p['catch'])p['catch'](function(){on(false)})}
+  player.onloadedmetadata=function(){if(t!==turn||once)return;W.clearTimeout(watch);watch=W.setTimeout(function(){on(true)},(player.duration||60)*1000/rate()+5000)};
+  player.defaultPlaybackRate=player.playbackRate=rate();player.src=u;p=player.play();if(p&&p['catch'])p['catch'](function(){on(false)})}
  function instead(n,why){ // the browser's own voice reads on from there; the reason is told once
   if(why!==grudge){grudge=why;say(why+(y?'. The browser reads meanwhile.':'.'))}
   if(y){i=l[n].from;next()}else{speaking=false;listen();signs()}}
@@ -3022,9 +3024,9 @@ function speak(s,lang,anyway){ // sentence by sentence: browsers lose their voic
   if(i>=parts.length){speaking=false;listen();signs();return}
   var u=mouth=new W.SpeechSynthesisUtterance(parts[i++]),once=false;
   function on(){if(once)return;once=true;next()}
-  u.lang=lang||tongue();if(v){u.voice=v;u.lang=v.lang}u.onend=on;
+  u.rate=rate();u.lang=lang||tongue();if(v){u.voice=v;u.lang=v.lang}u.onend=on;
   u.onerror=function(){if(v&&t===turn&&!once){once=true;v=null;i--;next()}else on()}; // such as one that needs the internet, without it: the usual voice reads on
-  watch=W.setTimeout(on,4000+u.text.length*130);y.speak(u)}}
+  watch=W.setTimeout(on,4000+u.text.length*130/rate());y.speak(u)}}
 
 // ---- hands
 function pointed(){ // words marked while talking, without the old ones: what is said next is about those
@@ -3107,7 +3109,7 @@ W.addEventListener('scroll',function(){scrolled();W.clearTimeout(resting);restin
 tap('sv',function(){save()});tap('t',function(){if(talk)end(false);else begin()});tap('pill',function(){begin()});tap('kw',wider);
 tap('go',function(){if(talk&&talk.open&&!$('q').value.trim())halt();else ask()});tap('ok',function(){end(true)});tap('no',function(){end(false)});tap('m',function(){if(speaking){hush();listen();signs();return}if(!chat&&muted)mute(false);voice(!chat);keep('inkVoice',chat?'1':'')});tap('u',function(){mute(!muted)}); // a tap while it speaks: your turn
 tap('y',function(){var l=tongues();keep('inkTongue',l[(l.indexOf(tongue())+1)%l.length]);voice(true)});
-$('ly').addEventListener('change',function(){keep('inkTongue',$('ly').value);mouths();signs()});$('lv').addEventListener('change',pick1);tap('lj',key1);$('lf').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();key1()}});
+$('ly').addEventListener('change',function(){keep('inkTongue',$('ly').value);mouths();signs()});$('lv').addEventListener('change',pick1);$('lx').addEventListener('change',function(){keep('inkRate',$('lx').value);sample()});tap('lj',key1);$('lf').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();key1()}});
 if(W.speechSynthesis)W.speechSynthesis.onvoiceschanged=mouths; // browsers find their voices a moment after the page has opened
 ['la','a'].forEach(function(i){$(i).addEventListener('change',function(){choose({talk:$(i).value})})});$('lq').addEventListener('change',function(){choose({answers:$('lq').value})});
 tap('lz',function(){send({'do':'fresh'},function(r){sizing(false);say(r.ok?'The next Talk starts from nothing':r.why)})});

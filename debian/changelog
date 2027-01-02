@@ -1,3 +1,15 @@
+texadillo (0.14.3) noble; urgency=medium
+
+  * Talk can go from a marked passage to the whole chapter in the same
+    conversation, and change all of it in one answer.
+  * A mark over several paragraphs offers the whole chapter instead of only
+    being refused.
+  * Talk can read aloud with a voice of ElevenLabs, with the author's own API
+    key. Without one, or if it fails, the browser's voice reads as before.
+  * Settings has the speed at which either voice reads.
+
+ -- Michał Karpowicz <21291408+mkarpowi@users.noreply.github.com>  Sat, 02 Jan 2027 16:29:57 +0100
+
 texadillo (0.14.2) noble; urgency=medium
 
   * Make PDF on the page, or Ctrl+P there, says that the PDF is being made,

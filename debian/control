@@ -35,6 +35,7 @@ Description: quiet LaTeX editor for the terminal, with a page to write on
  equations, tables and figures typeset by LaTeX. Tap a paragraph and write in
  it; the terminal follows. The page is served to this computer only.
  .
- A marked passage can also be talked through with Claude or Codex, by typing
- or by voice, if one of their command-line programs is installed. These are not
- part of Ubuntu, and nothing is sent to them unless you ask for something.
+ A marked passage or a whole chapter can also be talked through with Claude or
+ Codex, by typing or by voice, if one of their command-line programs is
+ installed. These are not part of Ubuntu, and nothing is sent to them unless
+ you ask for something.

@@ -79,11 +79,12 @@ or
 .B codex
 installed and signed in.
 When you ask for something, your words, the marked passage, the title and a little of the text around it are sent to that company.
-If nothing is marked, Talk sends the body of the open file and may include the chapter name.
+If nothing is marked, or you press Whole chapter, Talk sends the body of the open file and may include the chapter name.
 In both cases Talk leaves out the preamble, hidden notes and full comment lines.
 Inline comments can still be sent.
 Talk can be turned off in the settings.
-The page's settings have the voice that reads aloud, from those the browser offers.
+The page's settings have the voice that reads aloud, from those the browser offers, and its speed.
+If you add an API key of ElevenLabs there and choose one of its voices, the words read aloud are sent to ElevenLabs, which may charge your account and keep them.
 Listening uses the browser's speech recognition, which may send the sound to the browser's maker.
 .PP
 Git reaches the server of the document's repository when you pull, push, or type a command that does, and at no other time.
@@ -102,6 +103,10 @@ and
 .TP
 .I ~/.config/texadillo/config
 What Ctrl+L has set.
+.TP
+.I ~/.config/texadillo/elevenlabs.key
+The API key of ElevenLabs, if you added one.
+Only you can read it.
 .TP
 .I ~/.local/state/texadillo
 Unsaved text, what LaTeX said, the page's pictures, and which conversation belongs to which document.
