@@ -1,5 +1,5 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, git, write, draw, code, pdf, keys, looks, bar, sizes, card, talk, whole, voice, passages. Without a name, all of them."""
+Parts: panel, git, write, draw, code, pdf, marks, keys, looks, bar, sizes, card, talk, whole, voice, passages. Without a name, all of them."""
 import json, os, subprocess, sys, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Browser, Eleven, Stage
@@ -622,6 +622,137 @@ def part_pdf():
     b.close(), s.close()
 
 
+def part_marks():
+    """Any stretch of the page for Talk: across headings, formulas and lists, and what is a picture by a long press."""
+    doc = """\\chapter{The Boat}
+The boat was old, with \\emph{very} few words on it.
+
+\\begin{equation}
+  d = v t
+\\end{equation}
+
+\\section{The Shore}
+On the shore stood a man, who did not wave. % or did he
+% the man is the uncle
+He had a lantern.
+
+\\begin{itemize}
+\\item oil
+\\item a wick
+\\end{itemize}
+
+The last words close the day.
+"""
+    s, b = start(files=dict(FILES, **{"lake/one.tex": doc}))
+    b.wait("document.querySelectorAll('#p img').length===2&&[].every.call(document.querySelectorAll('#p img'),function(i){return i.complete&&i.naturalWidth>0})", 40)
+
+    def marked(one, two):
+        b.js("""(function(q,z){function at(t){var w=document.createTreeWalker(document.getElementById('p'),4),n,i;while(n=w.nextNode()){i=n.data.indexOf(t);if(i>=0)return[n,i]}throw Error('not on the page: '+t)}
+          var r=document.createRange(),s=getSelection(),a=at(q),e=at(z);r.setStart(a[0],a[1]);r.setEnd(e[0],e[1]+z.length);s.removeAllRanges();s.addRange(r)})(%s,%s)""" % (json.dumps(one), json.dumps(two)))
+        b.wait("document.body.classList.contains('marked')", 5)
+
+    def about():
+        b.tap("#pill")
+        b.wait("document.body.classList.contains('talking')&&/this passage/.test(document.getElementById('r').textContent)", 5)
+
+    def sent(answer, question="polish"):
+        Parrot.says[:] = [answer]
+        talk(b, question)
+        b.wait("document.getElementById('r').textContent!=='…'&&!document.getElementById('no').disabled&&document.getElementById('kd').className===''", 10)
+        return Parrot.asked[-1].split("<passage>\n")[1].split("\n</passage>")[0]
+
+    def still():  # a changed picture takes a moment to be drawn
+        was, since = None, time.time()
+        while time.time() - since < .6:
+            now = b.js("[].map.call(document.querySelectorAll('#p>*'),function(e){var i=e.querySelector('img');return e.textContent+(i?i.src+i.complete:'')}).join()+scrollY")
+            was, since = now, since if now == was else time.time()
+            time.sleep(.05)
+
+    def closed():
+        b.tap("#no")
+        b.wait("!document.body.classList.contains('talking')", 5)
+        same("no colour is left", (b.js("document.querySelectorAll('#p .about').length"), b.js("CSS.highlights.has('talk')")), (0, False))
+
+    # from the middle of one paragraph to the middle of another, over a formula and a heading
+    marked("few words", "On the shore")
+    about()
+    same("the page stays as it is, with the formula in colour", (b.js("document.querySelectorAll('#p .ed').length"), b.js("document.querySelectorAll('#p .about img').length"), visible(b, "#kw")), (0, 1, True))
+    same("and the words too, no more of them", b.js("[...CSS.highlights.get('talk')].map(String)"), ["few words on it.", "The Shore", "On the shore"])
+    want = "few words on it." + doc.split("few words on it.")[1].split(" stood a man")[0]
+    same("just that is sent", sent("<old>few words</old><new>some words</new><old>On the shore</old><new>On the sand</new> Done."), want)
+    ok("the rest is only told around it", "stood a man" in Parrot.asked[-1].split("Just after it:")[1] and "did he" not in Parrot.asked[-1] and "with very" not in want, Parrot.asked[-1])
+    b.wait("document.getElementById('ok').disabled===false&&document.querySelectorAll('#p>.view').length===2", 10)
+    same("the unmarked words stay in sight", b.js("[].map.call(document.querySelectorAll('#p>.view'),function(e){var c=e.cloneNode(true);[].forEach.call(c.querySelectorAll('del'),function(d){d.remove()});return c.textContent})"),
+         ["The boat was old, with \\emph{very} some words on it.", "On the sand stood a man, who did not wave. % or did he\nHe had a lantern."])
+    b.tap("#ok")
+    doc = doc.replace("few words", "some words").replace("On the shore", "On the sand")
+    s.wait(lambda: s.text() == doc, 5, "for the new words in their places")
+    ok("kept, and the hidden line too", "% the man is the uncle" in s.text())
+    b.wait("!document.body.classList.contains('talking')&&/sand/.test(document.getElementById('p').textContent)", 5)
+
+    # a finger held on a list
+    still()
+    where = b.js("""(function(){var i=document.querySelectorAll('#p img'),e=i[i.length-1],r;e.scrollIntoView({block:'center'});r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()""")
+    b("Input.synthesizeTapGesture", x=where[0], y=where[1], duration=900, gestureSourceType="touch")
+    b.wait("document.body.classList.contains('marked')", 5)
+    ok("the browser's own menu stays away", not b.js("[].pop.call([...document.querySelectorAll('#p img')]).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))"))
+    about()
+    same("the list is in colour, and nothing else", (b.js("document.querySelectorAll('#p .about').length"), b.js("CSS.highlights.has('talk')")), (1, False))
+    same("all of the list is sent", sent("<text>\\begin{itemize}\n\\item oil\n\\end{itemize}</text> Shorter."), "\\begin{itemize}\n\\item oil\n\\item a wick\n\\end{itemize}")
+    drawn = b.js("[].pop.call([...document.querySelectorAll('#p img')]).src")
+    b.tap("#ok")
+    doc = doc.replace("\\item a wick\n", "")
+    s.wait(lambda: s.text() == doc, 5, "for the shorter list")
+    b.wait("!document.body.classList.contains('talking')&&[].pop.call([...document.querySelectorAll('#p img')]).src!==%s" % json.dumps(drawn), 15)
+    still()
+
+    # a mouse held on a formula
+    b.js("getSelection().removeAllRanges()")
+    time.sleep(.6)
+    way = b.js("""(function(){var i=document.querySelector('#p img'),r;i.scrollIntoView({block:'center'});r=i.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()""")
+    b("Input.dispatchMouseEvent", type="mousePressed", x=way[0], y=way[1], button="left", buttons=1, clickCount=1)
+    time.sleep(.7)
+    b("Input.dispatchMouseEvent", type="mouseReleased", x=way[0], y=way[1], button="left", clickCount=1)
+    time.sleep(.6)
+    same("stays marked, and is not opened for writing", (b.js("document.body.classList.contains('marked')"), b.js("document.querySelectorAll('#p .ed').length")), (True, 0))
+    about()
+    same("the formula alone is sent", sent("It is a speed."), "\\begin{equation}\n  d = v t\n\\end{equation}")
+    closed()
+
+    # into a heading, over a hidden line, to the end; more after the last word
+    marked("Shore", "close the day")
+    about()
+    got = sent("<old>close the day</old><new>close the day\n\nNight comes</new> Done.")
+    same("a heading as a whole, a hidden line as a note", (got.split("\n")[0], "uncle" in got, "% (hidden note 1)" in got, got[-13:]), ("\\section{The Shore}", False, True, "close the day"))
+    b.wait("document.getElementById('ok').disabled===false", 10)
+    b.tap("#ok")
+    doc = doc.replace("close the day", "close the day\n\nNight comes")
+    s.wait(lambda: s.text() == doc, 5, "for more at the end")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    b.js("getSelection().removeAllRanges()")
+    time.sleep(.6)
+
+    # while one writes: marking elsewhere ends the writing
+    b.tap("#p>p")
+    b.wait("!!document.querySelector('#p .ed')", 5)
+    marked("The Shore", "On the sand")
+    b.wait("!document.querySelector('#p .ed')", 5)
+    about()
+    closed()
+    same("the text is as it was", s.text(), doc)
+
+    # from there to the whole chapter; and the text that changed meanwhile is not taken for the marked one
+    marked("The Shore", "On the sand")
+    about()
+    b.tap("#kw")
+    b.wait("/whole chapter/.test(document.getElementById('r').textContent)", 5)
+    closed()
+    ok("other lines by now", not s.do("stretch", n="x", pieces=[[0, "\\chapter{The Boat}"], [1, "The boat was new."]], before="", after="")["ok"])
+    ok("nor nothing at all", not s.do("stretch", n="x", pieces=[[0, "\\chapter{The Boat}"]], before="\\chapter{The", after=" Boat}")["ok"])
+    same("no errors on the page", b.errors, [])
+    b.close(), s.close()
+
+
 def part_keys():
     s, b = start(w=1280, h=800, touch=False)
     head = "document.querySelector('#p h1').textContent"
@@ -1122,14 +1253,13 @@ def part_whole():
     b.js("history.back()")
     b.wait("!document.body.classList.contains('talking')", 5)
     ok("Back leaves the text as it was, and the page open", s.text() == ONE and b.js("location.href") == s.url)
-    # a mark over several paragraphs
+    # a mark over several paragraphs, and then all of it
     asked = len(Parrot.asked)
     b.js("""(function(){var l=document.querySelectorAll('#p>p'),r=document.createRange(),s=getSelection();r.setStart(l[0].firstChild,0);r.setEnd(l[l.length-1].firstChild,3);s.removeAllRanges();s.addRange(r)})()""")
     b.wait("document.body.classList.contains('marked')", 5)
     b.tap("#pill")
-    b.wait("document.getElementById('n').textContent.includes('Could not locate')", 5)
-    ok("nothing is taken that was not asked for", not b.js("document.body.classList.contains('talking')"))
-    click_text(b, "#n button", "Whole chapter")
+    b.wait("/this passage/.test(document.getElementById('r').textContent)", 5)
+    b.tap("#kw")
     b.wait("document.body.classList.contains('talking')", 5)
     whole()
     same("and nothing is sent before a question", len(Parrot.asked), asked)
@@ -1321,6 +1451,14 @@ def part_passages():
     b.wait("!document.querySelector('#p .ed')")
     asked = len(Parrot.asked)
     b.js("""(function(){var r=document.createRange(),s=getSelection();r.selectNode(document.querySelector('#p>p'));
+        s.removeAllRanges();s.addRange(r)})()""")
+    b.wait("document.body.classList.contains('marked')")
+    b.tap("#pill")
+    b.wait("document.body.classList.contains('talking')")
+    ok("a paragraph marked from outside is that paragraph, and never the whole", len(Parrot.asked) == asked and "this passage" in text(b, "#r"), text(b, "#r"))
+    b.tap("#no")
+    b.wait("!document.body.classList.contains('talking')")
+    b.js("""(function(){var r=document.createRange(),s=getSelection();r.selectNodeContents(document.querySelector('#wf'));
         s.removeAllRanges();s.addRange(r)})()""")
     b.wait("document.body.classList.contains('marked')")
     b.tap("#pill")

@@ -41,8 +41,10 @@ On the page (^R)
   dots, to rename or delete the file
   Git, in the side panel: tick what goes in, say what changed, Commit; Pull and Push;
   tap a file or a commit to see its changes; the line at the foot takes any git command
-  mark some text and press Talk (or ^K): say what you want, by typing or dictating,
-  and watch the text change as you talk; Keep it, or Go back
+  mark any part of the text, across paragraphs, headings, lists, formulas and figures, and
+  press Talk (or ^K): say what you want, by typing or dictating, and watch the text change
+  as you talk; Keep it, or Go back; press and hold a list, formula, table or figure to
+  mark it
   with nothing marked, it is about the whole chapter, and can change all of it at once;
   from a passage, press Whole chapter to go on about all of it; words you mark meanwhile
   are what you say next is about
@@ -2208,6 +2210,7 @@ textarea{display:block;width:100%%;box-sizing:border-box;margin:0;padding:0;bord
 .talk textarea{display:none}.view{white-space:pre-wrap}.view b{font-weight:inherit;background:var(--qbg)}
 ins{text-decoration:none;background:rgba(110,150,70,.26);border-radius:.15em}del{opacity:.45;text-decoration-color:var(--a)}.view s{text-decoration:none;opacity:.38}
 .view.m,.view.s,.ed.s{font:.78em/1.5 monospace;text-align:left;text-indent:0;opacity:1}.ed.s textarea{hyphens:manual;text-align:left;text-indent:0;min-height:60vh}#p>.view{margin:.4em 0}
+::highlight(talk){background-color:rgba(205,90,45,.17);color:inherit}#p img{-webkit-user-drag:none}.about{background:var(--qbg);box-shadow:0 0 0 .08rem var(--qbg);border-radius:.04rem}
 ::highlight(find){background-color:rgba(240,190,60,.42);color:inherit}::highlight(here){background-color:#e8963a;color:#000}
 .why{display:block;font:.14rem/1.4 var(--ui);color:var(--a);margin-top:.5em}body.sans{font-family:var(--ui)}
 #main{margin-left:var(--off)}#main,#side,#veil{touch-action:pan-y pinch-zoom}.dock{--off:3.3rem}.talking #p{padding-bottom:70vh}
@@ -2785,7 +2788,8 @@ function arrange(want){ // the pieces in their order; those that stay are not to
  for(i=0;i<want.length;i++)if(want[i])keepit.push(want[i]);
  for(i=P.children.length-1;i>=0;i--)if(keepit.indexOf(P.children[i])<0)P.children[i].remove();
  at=P.firstElementChild;
- for(i=0;i<keepit.length;i++){e=keepit[i];if(e===at)at=at.nextElementSibling;else P.insertBefore(e,at)}}
+ for(i=0;i<keepit.length;i++){e=keepit[i];if(e===at)at=at.nextElementSibling;else P.insertBefore(e,at)}
+ shade()}
 function update(d){
  var k,i,t,x,want=[],seen=false,first=d.path!==path,saved=!$('sv').hidden&&!d.dirty;
  if(first&&path&&talk){if(talk.whole)end(false,true);say('Another file was opened in the terminal.')}
@@ -2840,13 +2844,17 @@ function parts(g){ // which pieces of the page these lines are in
  var a=g.was.split('\n'),b=g.now.split('\n'),L=g.rows,out=[];
  function line(r){var i=0,z=L.length;while(i+1<z){var m=(i+z)>>1;if(L[m]<=r)i=m;else z=m}return i}
  each(apart(a,b),function(h){
-  var i=h[0],j=h[1],p=h[2],q=h[3],lo=i<L.length?L[i]:L[L.length-1]+1,hi=j>i?L[j-1]:lo-1,f=0,l,k,o=out[out.length-1];
+  var i=h[0],j=h[1],p=h[2],q=h[3],lo,hi,f=0,l,k,o=out[out.length-1];
+  if(g.pre&&!j){j++;q++}if(g.post&&i===L.length&&i){i--;p--} // beside the rest of a line
+  lo=i<L.length?L[i]:L[L.length-1]+1;hi=j>i?L[j-1]:lo-1;
   while(f<B.length&&(j>i?B[f].hi<lo:B[f].hi<lo))f++;l=f-1;while(l+1<B.length&&(j>i?B[l+1].lo<=hi:B[l+1].lo<lo))l++;
   if(l>=f){k=line(B[f].lo);if(k<i){p-=i-k;i=k}k=line(B[l].hi)+1;if(k>j){q+=k-j;j=k}}
   if(o&&(i<o.j||l>=f&&f<=o.l&&o.l>=o.f)){o.j=j;o.q=q;o.l=Math.max(o.l,l);return} // both in one piece
   out.push({i:i,j:j,p:p,q:q,f:f,l:l})});
- each(out,function(o){var x=B[o.f]&&E[B[o.f].k];
-  o.e=make('div','view'+(o.l>=o.f&&x&&x.kind==='m'?' m':''));o.e.innerHTML=compare(a.slice(o.i,o.j).join('\n').replace(/^\n+|\s+$/g,''),b.slice(o.p,o.q).join('\n').replace(/^\n+|\s+$/g,''))});
+ each(out,function(o){var x=B[o.f]&&E[B[o.f].k],y=B[o.l],pre=!o.i&&o.l>=o.f&&B[o.f].lo===g.top?bare(g.pre).replace(/^\n+/,''):'',post=o.j===a.length&&o.l>=o.f&&y.hi===g.end?bare(g.post):'';
+  function bare(s){return s.replace(/(^|\n)[ \t]*%[^\n]*/g,'')} // without the author's notes, as on the page
+  function cut(l){l=l.join('\n');if(!pre)l=l.replace(/^\n+/,'');return post?l:l.replace(/\s+$/,'')}
+  o.e=make('div','view'+(o.l>=o.f&&x&&x.kind==='m'?' m':''));o.e.innerHTML=esc(pre)+compare(cut(a.slice(o.i,o.j)),cut(b.slice(o.p,o.q)))+esc(post)});
  return out}
 function placed(want){var out=[],i,n=0,l=talk.parts;for(i=0;i<=want.length;i++){while(n<l.length&&l[n].f<=i){out.push(l[n].e);if(l[n].l>=i)i=l[n].l+1;n++}if(i<want.length)out.push(want[i])}return out}
 function all1(){return B.map(function(b){return E[b.k]?E[b.k].e:null})}
@@ -2854,19 +2862,45 @@ function paint(){var g=talk;W.clearTimeout(drawing);drawing=0;if(!g)return;
  if(g.whole){g.parts=g.now===g.was?[]:parts(g);arrange(all1());return}
  g.view.innerHTML=esc(g.pre)+(g.now===g.was&&!g.open?'<b>'+esc(g.was)+'</b>':compare(g.was,g.now,g.open))+esc(g.post)}
 function chosen(){ // the passage that is marked: in the open piece, or on the page
- var s,r,i,j,k,t,a,z,src,n,bad={bad:true};
- if(ed&&!ed.talk){a=ed.t.selectionStart;z=ed.t.selectionEnd;if(a===z&&ed.kind==='s')return null;return{a:a===z?0:a,z:a===z?ed.t.value.length:z,src:ed.t.value,g:ed}}
- s=W.getSelection&&W.getSelection();if(!s||!s.rangeCount||s.isCollapsed)return null;
- r=s.getRangeAt(0);i=home(r.startContainer);j=home(r.endContainer);if(i<0||j<0||!E[B[i].k].kind)return bad;
- t=E[B[i].k];a=spot(text(t.e,r.startContainer,r.startOffset),t.e.textContent,t.src,true);src=t.src;k=i;
- while(j>k&&B[k+1].glue&&E[B[k+1].k].kind==='p'){n=B[k+1].lo-B[k].hi;src+=new Array(n+1).join('\n');k++;z=src.length;src+=E[B[k].k].src}
- if(k!==j)return bad;
- t=E[B[j].k];n=spot(text(t.e,r.endContainer,r.endOffset),t.e.textContent,t.src,true);z=(j>i?z:0)+n;
- if(a<0||n<0||z<=a)return bad;
- return{a:a,z:z,src:src,i:i,j:k}}
+ var a,z;if(!ed||ed.talk)return marked1();
+ a=ed.t.selectionStart;z=ed.t.selectionEnd;if(a===z&&ed.kind==='s')return null;return{a:a===z?0:a,z:a===z?ed.t.value.length:z,src:ed.t.value,g:ed}}
+function inside(r,e){ // what is marked of this piece: 2 with a picture, 1 only words, 0 nothing
+ var q=D.createRange(),f;q.selectNodeContents(e);if(e.contains(r.startContainer))q.setStart(r.startContainer,r.startOffset);if(e.contains(r.endContainer))q.setEnd(r.endContainer,r.endOffset);
+ f=q.cloneContents();return f.querySelector('img')?2:/\S/.test(f.textContent)?1:0}
+function marked1(){ // the pieces of the page that are marked, and where in the first and in the last of them
+ var s=W.getSelection&&W.getSelection(),r,i=-1,j=-1,k,t,u,a,n,z=0,src,l=[];
+ if(!s||!s.rangeCount||s.isCollapsed)return null;r=s.getRangeAt(0);if(ed&&ed.e.contains(r.commonAncestorContainer))return null;
+ for(k=0;k<B.length;k++){t=E[B[k].k];if(t&&t.e.parentNode===P&&r.intersectsNode(t.e)&&(i<0?inside(r,t.e):1)){if(i<0)i=k;j=k}}
+ while(j>i&&!(E[B[j].k]&&inside(r,E[B[j].k].e)))j--;
+ if(i<0)return{bad:true};
+ t=E[B[i].k];u=E[B[j].k];src=t.src;
+ a=t.e.contains(r.startContainer)?spot(text(t.e,r.startContainer,r.startOffset),t.e.textContent,t.src,true):0;
+ if(a>0&&/\s/.test(t.src.charAt(a))&&/^\S/.test(r.toString()))while(/\s/.test(t.src.charAt(a)))a++; // not the space before the first word
+ n=u.e.contains(r.endContainer)?spot(text(u.e,r.endContainer,r.endOffset),u.e.textContent,u.src,true):u.src.length;
+ for(k=i;k<j&&B[k+1].glue&&E[B[k+1].k]&&E[B[k+1].k].kind==='p';k++){src+=new Array(B[k+1].lo-B[k].hi+1).join('\n');z=src.length;src+=E[B[k+1].k].src}
+ if(k===j&&a>=0&&n>=0&&z+n>a&&(t.kind==='p'||inside(r,t.e)<2))return{a:a,z:z+n,src:src,i:i,j:j}; // paragraphs, or words of something else
+ a=i===j||t.kind!=='p'||a<0?0:whole(t.src,a,t.src.length)[0];n=i===j||u.kind!=='p'||n<0?u.src.length:whole(u.src,0,n)[1]; // a heading, a list, a formula or a figure only as a whole
+ for(k=i;k<=j;k++)if(E[B[k].k])l.push([B[k].lo,E[B[k].k].src]);
+ return{some:l,pre:t.src.slice(0,a),post:u.src.slice(n),from:a?text(t.e,r.startContainer,r.startOffset).length:0,to:n<u.src.length?text(u.e,r.endContainer,r.endOffset).length:-1}}
+function stretch(c){ // several pieces, or something that is a picture here: the page stays as it is, with these in colour
+ var n=me+(++count),l=c.some[c.some.length-1];send({'do':'stretch',n:n,pieces:c.some,before:c.pre,after:c.post},function(r){
+  if(talk||ed)return;if(!r.ok){say(r.why);return}
+  talk={whole:true,some:true,n:n,was:r.text,now:r.text,rows:r.rows,parts:[],pre:c.pre,post:c.post,from:c.from,to:c.to,top:c.some[0][0],end:l[0]+l[1].split('\n').length-1};
+  opened();see(talk.first)})}
+function shade(){ // what the talk is about, where it is several pieces
+ var g=talk&&talk.some?talk:null,l=[];if(g)g.first=null;
+ each(B,function(b){
+  var x=E[b.k],e=x&&x.e,on=!!g&&!!e&&b.hi>=g.rows[0]&&b.lo<=g.rows[g.rows.length-1],w,n,r,at=[],s=0;if(!e)return;
+  if(on&&!g.first)g.first=e;
+  if(on&&x.kind!=='m'&&W.CSS&&W.CSS.highlights){
+   w=D.createTreeWalker(e,4);while(n=w.nextNode()){at.push([s,n]);s+=n.data.length}
+   if(s){on=false;r=D.createRange();edge(r,'setStart',at,b.lo===g.top?g.from:0);edge(r,'setEnd',at,b.hi===g.end&&g.to>=0?g.to:s);l.push(r)}}
+  e.classList[on?'add':'remove']('about')});
+ lit('talk',l)}
 function begin(){
  var c=chosen()||picked,g,b,i,x;if(talk||has('alone'))return;if(has('panel'))panel(false);sizing(false);find(false);if(!c){entire();return}
- if(c.bad){say('Could not locate those words. Mark them within one paragraph or in the LaTeX code, or talk about all of it.',[['Whole '+all,function(){if(!talk)entire()}]]);return}
+ if(c.some){stretch(c);return}
+ if(c.bad){say('Could not locate those words. Mark them in the text, or talk about all of it.',[['Whole '+all,function(){if(!talk)entire()}]]);return}
  if(c.g){g=c.g;if(g.bad)return;flush(g)}
  else{b=B[c.i];if(!b||!E[b.k]||E[b.k].e.parentNode!==P)return;stop();g=piece('p',c.src,b.lo,b.k);
   x=E[b.k].e;x.parentNode.replaceChild(g.e,x);for(i=c.i+1;i<=c.j;i++)E[B[i].k].e.remove();
@@ -2880,7 +2914,7 @@ function begin(){
   opened();see(g.e)})}
 function wider(){ // from a passage to all of it: the conversation goes on, and what is in the box stays
  if(!narrow())return;talk=null;stop();entire(true)}
-function narrow(){var g=talk;return!!g&&!g.whole&&!g.open&&g.now===g.was&&!!choice[0]}
+function narrow(){var g=talk;return!!g&&(!g.whole||g.some)&&!g.open&&g.now===g.was&&!!choice[0]}
 function entire(on){ // nothing is marked, or on: from a passage. All of it
  var n=me+(++count);stop();send({'do':'whole',n:n},function(r){
   if(on&&!talk&&(!r.ok||ed))shut(null);if(!r.ok){refused(r);return}if(talk||ed)return;
@@ -2888,10 +2922,10 @@ function entire(on){ // nothing is marked, or on: from a passage. All of it
 function opened(on){
  if(W.getSelection)W.getSelection().removeAllRanges();picked=null;W.clearTimeout(fading);flag('marked',false);say('');chip();
  talk.at=-1;flag('talking',true);flag('away',false);deeper();if(!on)$('q').value='';models();lists();paint();$('q').focus();
- $('ku').textContent=talk.whole?'Sends the visible file and title with your question':'Sends this passage, nearby text and the title';
+ $('ku').textContent=talk.whole&&!talk.some?'Sends the visible file and title with your question':'Sends this passage, nearby text and the title';
  send({'do':'warm'});signs();if(on?chat:keep('inkVoice')==='1')voice(true)}
 function tell(s,c){$('r').textContent=s;$('r').className=c||''}
-function hint(){tell(!choice[0]?'To talk about this text, install Claude Code or Codex on this computer.':talk.whole?'About the whole '+all+'. Mark words to talk about just those.':'About this passage.',choice[0]?'hint':'')}
+function hint(){tell(!choice[0]?'To talk about this text, install Claude Code or Codex on this computer.':talk.whole&&!talk.some?'About the whole '+all+'. Mark words to talk about just those.':'About this passage.',choice[0]?'hint':'')}
 function see(e){ // brings a place between the bar and the sheet
  if(!e)return;var r=e.getBoundingClientRect(),h=$('k').firstElementChild.getBoundingClientRect().top;if(h<160/least)h=W.innerHeight*.6;
  if(r.top<64/least||r.top>h-60/least||r.bottom>h&&r.bottom-r.top<h-80/least)W.scrollBy(0,r.top-Math.max(72/least,Math.min(h/3,h-20/least-(r.bottom-r.top))))}
@@ -2916,7 +2950,7 @@ function answer(d){
  if(d.done){g.at=-1;paint();if(g.whole&&g.parts.length){g.at=0;see(g.parts[0].e)}}else if(!drawing)drawing=W.setTimeout(paint,g.whole?300:40);
  if(d.done&&g.next){q=g.next;g.next='';t=$('q').value;$('q').value=q;ask();$('q').value=t;grow($('q'))}
  else if(d.done&&chat&&!said)speak(plain($('r').textContent));signs()}
-function shut(kept){voice(false);talk=null;flag('talking',false);shallower();lists();$('km').hidden=true;send({'do':'hush',kept:kept})}
+function shut(kept){voice(false);talk=null;shade();flag('talking',false);shallower();lists();$('km').hidden=true;send({'do':'hush',kept:kept})}
 function end(yes,quiet){
  var g=talk,m,changed;if(!g)return;if(yes&&(g.open||g.now===g.was))return;changed=g.now!==g.was&&!g.open;
  shut(g.now===g.was&&!g.open?null:yes);
@@ -3034,10 +3068,19 @@ function pointed(){ // words marked while talking, without the old ones: what is
  f=r.cloneContents();each([].slice.call(f.querySelectorAll('del,s')),function(e){e.remove()});f=f.textContent.trim();if(f){talk.mark=f.slice(0,2000);chip()}}
 function mark(){ // on a phone the mark goes away a moment before the tap arrives
  if(talk)pointed();
- var c=talk||ed?null:chosen();W.clearTimeout(fading);
+ var c=talk?null:marked1();W.clearTimeout(fading);if(c&&ed){if(c.bad)c=null;else stop()} // marked elsewhere: that ends the writing
  if(c){picked=c;D.body.classList.add('marked')}
  else fading=W.setTimeout(function(){picked=null;D.body.classList.remove('marked')},talk||ed?0:450)}
 D.addEventListener('selectionchange',mark);
+// a list, a formula, a table and a figure are pictures, where a browser marks nothing by itself: holding one marks it
+var finger=false,press=0,from1=null;
+function held1(e){var i=home(e),s=W.getSelection&&W.getSelection(),r;W.clearTimeout(press);if(!s||talk||i<0)return;r=D.createRange();r.selectNodeContents(E[B[i].k].e);s.removeAllRanges();s.addRange(r)}
+D.addEventListener('pointerdown',function(ev){
+ var e=ev.target;finger=ev.pointerType!=='mouse';W.clearTimeout(press);from1=ev;
+ if(ev.isPrimary&&!ev.button&&e.tagName==='IMG'&&P.contains(e))press=W.setTimeout(function(){held1(e)},500)},true);
+D.addEventListener('pointermove',function(ev){if(from1&&Math.abs(ev.clientX-from1.clientX)+Math.abs(ev.clientY-from1.clientY)>10)W.clearTimeout(press)},true);
+each(['pointerup','pointercancel'],function(t){D.addEventListener(t,function(){W.clearTimeout(press)},true)});
+P.addEventListener('contextmenu',function(ev){if(finger&&!talk&&ev.target.tagName==='IMG'&&home(ev.target)>=0){ev.preventDefault();held1(ev.target)}});
 P.addEventListener('click',function(ev){
  var c=W.getSelection&&W.getSelection();
  if(has('panel')||!P.contains(ev.target))return;
@@ -4440,7 +4483,7 @@ class Page:
         if what == "code":
             no = b.file_line()
             return {"ok": True, "text": "\n".join(b.lines()), "at": sum(len(l) + 1 for l in b.lines()[:no]) + b.col}
-        if what in ("whole", "passage"):
+        if what in ("whole", "stretch", "passage"):
             return self.review(b, m)
         if what == "swap":
             return self.swap(b, m)
@@ -4502,7 +4545,17 @@ class Page:
                 visible.append(None if x.lstrip().startswith("%") else x)
         whole, everything, r = m["do"] == "whole", extent(visible), self.region
         lo, hi, left, right = 0, len(lines) - 1, "", ""
-        if not whole:
+        if m["do"] == "stretch":  # from a place in the first of these pieces to a place in the last one
+            pieces, before, passed = m["pieces"], m["before"], m["after"]
+            if not pieces or any(at < 0 or lines[at:at + src.count("\n") + 1] != src.split("\n") for at, src in pieces) \
+                    or not pieces[0][1].startswith(before) or not pieces[-1][1].endswith(passed):
+                return "This passage changed. Mark it again"
+            lo = pieces[0][0] + before.count("\n")
+            hi = pieces[-1][0] + pieces[-1][1].count("\n") - passed.count("\n")
+            left, right = before.rsplit("\n", 1)[-1], passed.split("\n", 1)[0]
+            if lo > hi or lo == hi and len(left) + len(right) >= len(lines[lo]):
+                return "Could not locate this passage. Mark it again"
+        elif not whole:
             if not r or r["who"] != m["who"] or r["n"] != m["n"] or r["version"] != b.version or r.get("conflict"):
                 return "This passage changed. Mark it again"
             before, passage = m["before"], m["passage"]
@@ -4512,6 +4565,7 @@ class Page:
             hi = lo + passage.count("\n")
             left = before.rsplit("\n", 1)[-1]
             right = r["text"][len(before) + len(passage):].split("\n", 1)[0]
+        if not whole:
             if visible[lo] is not None:
                 visible[lo] = visible[lo][len(left):]
             if right and visible[hi] is not None:
