@@ -1,5 +1,5 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, git, write, draw, code, pdf, keys, looks, bar, sizes, card, talk, passages. Without a name, all of them."""
+Parts: panel, git, write, draw, code, pdf, keys, looks, bar, sizes, card, talk, whole, passages. Without a name, all of them."""
 import json, os, subprocess, sys, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage import Browser, Stage
@@ -20,10 +20,11 @@ def same(what, got, want):
 
 class Parrot:
     """In the place of Claude: it says what it was told to say, and keeps what it was asked."""
-    says, asked, hold = [], [], False
+    says, asked, hold, made = [], [], False, 0
 
     def __init__(self, name, folder, model="", careful=False, old=None):
         self.name, self.told, self.old, self.busy, self.id, self.shut = name, None, bool(old), False, "talk-1", False
+        Parrot.made += 1
         self.p = type("P", (), {"poll": lambda self: None})()
 
     def ask(self, text):
@@ -756,6 +757,17 @@ def part_sizes():
         b.tap("#no")
         b.wait("!document.body.classList.contains('talking')", 5)
         time.sleep(.2)
+        mark(b, "old and slow")
+        b.wait("document.body.classList.contains('marked')", 5)
+        b.tap("#pill")
+        b.wait("document.body.classList.contains('talking')", 5)
+        same(f"talking about a passage at {w}", (visible(b, "#kw"), b.js(SEEN % "'#k'")), (True, []))
+        b.js("document.getElementById('r').textContent=new Array(60).join('A long answer. ')")
+        same(f"and after a long answer, at {w}", (visible(b, "#kw"), b.js(SEEN % "'#k'")), (True, []))
+        b.tap("#no")
+        b.wait("!document.body.classList.contains('talking')&&!document.querySelector('#p .ed')", 5)
+        b.js("getSelection().removeAllRanges()")
+        time.sleep(.6)
     # a formula without a space in it, before it is drawn
     b.screen(412, 915, True)
     b.js("(function(){var e=document.createElement('figure');e.innerHTML='<pre>'+new Array(180).join('x')+'</pre>';document.getElementById('p').appendChild(e)})()")
@@ -917,7 +929,7 @@ def part_talk():
     # the whole text
     b.tap("#t")
     b.wait("document.body.classList.contains('talking')")
-    ok("without a mark it is about the whole text", "whole text" in text(b, "#r"), text(b, "#r"))
+    ok("without a mark it is about the whole chapter", "whole chapter" in text(b, "#r") and not visible(b, "#kw"), text(b, "#r"))
     p = b.at("#pen")
     b.click(p["x"], p["y"])
     ok("the pen waits meanwhile", b.js("document.getElementById('pen').disabled&&!document.querySelector('#p .ed')"))
@@ -1032,6 +1044,128 @@ def part_talk():
     b.wait("!document.querySelector('#p .ed')", 5)
     same("nothing was changed", s.text(), now)
     same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+
+EAR = """window.webkitSpeechRecognition=window.SpeechRecognition=function(){window.ear=this;this.start=function(){};this.stop=this.abort=function(){}};
+window.hears=function(s){var e=window.ear;e.onresult({results:[[{transcript:s}]]});e.onend()}"""
+
+
+def part_whole():
+    """From a passage to the whole chapter, and changes all over it at once."""
+    s, b = start()
+
+    def passage(words="old and slow"):
+        b.js("getSelection().removeAllRanges()")
+        time.sleep(.6)
+        mark(b, words)
+        b.wait("document.body.classList.contains('marked')", 5)
+        b.tap("#pill")
+        b.wait("document.body.classList.contains('talking')&&/this passage/.test(document.getElementById('r').textContent)", 5)
+
+    def whole():
+        b.wait("/whole chapter/.test(document.getElementById('r').textContent)&&!document.querySelector('#p .ed')", 5)
+    passage()
+    same("the way to the whole chapter is there", (visible(b, "#kw"), text(b, "#kw")), (True, "Whole chapter"))
+    Parrot.says[:] = ["Press Whole chapter for that."]
+    talk(b, "go over all of it")
+    b.wait("document.getElementById('r').textContent==='Press Whole chapter for that.'&&document.getElementById('kw').hidden===false", 10)
+    ok("with a passage the rest is not sent, and the agent knows the way to it", "lantern" not in Parrot.asked[-1].split("Just after it")[0] and 'press "Whole chapter"' in Parrot.asked[-1], Parrot.asked[-1])
+    made = Parrot.made
+    b.tap("#q")
+    b.type("now do it")
+    b.tap("#kw")
+    whole()
+    same("what was typed stays in the box, and nothing is sent or changed by itself", (b.js("document.getElementById('q').value"), len(Parrot.asked) and "now do it" in Parrot.asked[-1], visible(b, "#kw"), s.text()), ("now do it", False, False, ONE))
+    Parrot.says[:] = ["".join(f"<old>{x}</old><new>{y}</new>" for x, y in (("The Boat", "The Old Boat"), ("old and slow", "slow"), ("They had rowed", "They rowed"), ("The Shore", "A Shore"), ("did not wave", "waved"))) + " Five changes."]
+    b.key("Enter")
+    b.wait("document.getElementById('ok').disabled===false", 10)
+    asked = Parrot.asked[-1]
+    ok("the same conversation goes on, and is told about all of it", Parrot.made == made and "You can change all of it" in asked and "They come back" not in asked and "lantern" in asked, (Parrot.made, made, asked))
+    ok("the hidden notes stay here", "sinks" not in asked and "only the author" not in asked, asked)
+    seen = b.js("[].map.call(document.querySelectorAll('#p>.view'),function(e){e=e.cloneNode(true);[].forEach.call(e.querySelectorAll('del'),function(x){x.remove()});return e.textContent})")  # lines next to each other are one place
+    same("changes from the title to the last line", (len(seen), [x in " ".join(seen) for x in ("The Old Boat", "They rowed", "A Shore", "waved.")]), (3, [True] * 4))
+    Parrot.says[:] = ["<old>waved</old><new>waved back</new> One more."]
+    talk(b, "more")
+    b.wait("document.getElementById('r').textContent==='One more.'", 10)
+    ok("it is introduced once", "You can change all of it" not in Parrot.asked[-1] and "<passage>" not in Parrot.asked[-1], Parrot.asked[-1])
+    b.tap("#ok")
+    want = ONE
+    for x, y in (("The Boat", "The Old Boat"), ("old and slow", "slow"), ("They had rowed", "They rowed"), ("The Shore", "A Shore"), ("did not wave", "waved back")):
+        want = want.replace(x, y)
+    s.wait(lambda: s.text() == want, 5, s.text())
+    b.wait("document.querySelectorAll('#p>.view').length===0", 5)
+    click_text(b, "#n button", "Undo")
+    s.wait(lambda: s.text() == ONE, 5, "one undo for all of it")
+    # a change that waits for an answer is not lost by it
+    time.sleep(.3)
+    passage()
+    Parrot.says[:] = ["<text>new and fast</text> Done."]
+    talk(b, "the other way round")
+    b.wait("document.getElementById('ok').disabled===false", 10)
+    ok("with a change to decide on, that comes first", not visible(b, "#kw") and visible(b, "#ok"))
+    b.tap("#no")
+    b.wait("!document.querySelector('#p .ed')", 5)
+    # from all of the LaTeX
+    b.tap("#z")
+    b.tap("#lk")
+    b.wait("document.querySelector('#p .ed.s textarea')")
+    b.js("(function(){var t=document.querySelector('#p .ed.s textarea'),i=t.value.indexOf('lantern');t.focus();t.setSelectionRange(i,i+7)})()")
+    tool(b, "a")
+    b.wait("document.body.classList.contains('talking')&&!document.getElementById('kw').hidden", 5)
+    b.tap("#kw")
+    whole()
+    b.wait("!!document.querySelector('#p>h1')&&!!document.querySelector('#p>figure')", 5)
+    Parrot.says[:] = ["<old>morning</old><new>dawn</new> Dawn."]
+    talk(b, "dawn")
+    b.wait("document.getElementById('ok').disabled===false", 10)
+    b.js("history.back()")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    ok("Back leaves the text as it was, and the page open", s.text() == ONE and b.js("location.href") == s.url)
+    # a mark over several paragraphs
+    asked = len(Parrot.asked)
+    b.js("""(function(){var l=document.querySelectorAll('#p>p'),r=document.createRange(),s=getSelection();r.setStart(l[0].firstChild,0);r.setEnd(l[l.length-1].firstChild,3);s.removeAllRanges();s.addRange(r)})()""")
+    b.wait("document.body.classList.contains('marked')", 5)
+    b.tap("#pill")
+    b.wait("document.getElementById('n').textContent.includes('Could not locate')", 5)
+    ok("nothing is taken that was not asked for", not b.js("document.body.classList.contains('talking')"))
+    click_text(b, "#n button", "Whole chapter")
+    b.wait("document.body.classList.contains('talking')", 5)
+    whole()
+    same("and nothing is sent before a question", len(Parrot.asked), asked)
+    b.tap("#no")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    # it cannot be had: the sheet goes, and the page can be written on
+    passage()
+    review = s.ed.page.review
+    s.ed.page.review = lambda *a: "There is no visible text here to talk about"
+    b.tap("#kw")
+    b.wait("!document.body.classList.contains('talking')&&/no visible text/.test(document.getElementById('n').textContent)", 5)
+    s.ed.page.review = review
+    b.tap("#p>p")
+    b.wait("!!document.querySelector('#p .ed textarea')&&!document.querySelector('#p .ed.talk')", 5)
+    same("no mistakes in the page", b.errors, [])
+    b.close(), s.close()
+
+    # aloud, and a paper that has no chapters
+    s, b = start("boats/boats.tex")
+    b("Page.addScriptToEvaluateOnNewDocument", source=EAR)
+    b.go(s.url + "?")
+    b.wait("document.readyState==='complete'&&!!window.hears&&document.querySelectorAll('#p>*').length>1")
+    mark(b, "Slow boats")
+    b.wait("document.body.classList.contains('marked')", 5)
+    b.tap("#pill")
+    b.wait("document.body.classList.contains('talking')", 5)
+    same("a paper is a text", text(b, "#kw"), "Whole text")
+    b.tap("#m")
+    asked = len(Parrot.asked)
+    b.js("hears('The whole text.')")
+    b.wait("/whole text/.test(document.getElementById('r').textContent)", 5)
+    same("said aloud it does the same, and the microphone stays on", (len(Parrot.asked), text(b, "#m")), (asked, "Listening"))
+    b.js("hears('the whole text')")
+    s.wait(lambda: len(Parrot.asked) == asked + 1, 5, "for the question")
+    ok("after that these are words like any others", Parrot.asked[-1].endswith("the whole text"), Parrot.asked[-1])
+    same("no mistakes in the page, aloud", b.errors, [])
     b.close(), s.close()
 
 

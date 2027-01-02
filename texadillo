@@ -43,8 +43,9 @@ On the page (^R)
   tap a file or a commit to see its changes; the line at the foot takes any git command
   mark some text and press Talk (or ^K): say what you want, by typing or dictating,
   and watch the text change as you talk; Keep it, or Go back
-  with nothing marked, it is about the whole text; words you mark meanwhile are what
-  you say next is about
+  with nothing marked, it is about the whole chapter, and can change all of it at once;
+  from a passage, press Whole chapter to go on about all of it; words you mark meanwhile
+  are what you say next is about
   Voice: a conversation aloud. Say "keep it", "go back", "read it" or "stop"; tap to interrupt
   the microphone button (or ^M) turns the microphone off and on; the conversation goes on
   Talk remembers what was said about a document, also another day
@@ -2259,7 +2260,7 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 #k{position:fixed;left:var(--off);right:0;bottom:0;z-index:5;display:none;justify-content:center;pointer-events:none;font:.16rem/1.45 var(--ui)}.talking #k{display:flex}
 #k>div{pointer-events:auto;width:100%%;max-width:7.2rem;max-height:78vh;overflow-y:auto;background:var(--paper);border:1px solid var(--line);border-bottom:0;border-radius:.24rem .24rem 0 0;box-shadow:0 -.06rem .36rem rgba(0,0,0,.13);padding:.1rem .12rem calc(.06rem + env(safe-area-inset-bottom,0px))}.dark #k>div{background:var(--side)}
 /* what was answered, and what to do with it */
-#kt{display:flex;align-items:flex-start;gap:.08rem;padding-bottom:.08rem}#r{flex:1;min-width:0;max-height:26vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:break-word;padding:.1rem 0 .04rem .08rem}#r.hint{color:var(--soft)}#r.bad{color:var(--a)}#kt button{min-height:.44rem;border-radius:.22rem;padding:0 .18rem}#kc{color:var(--a)}
+#kt{display:flex;align-items:flex-start;gap:.08rem;padding-bottom:.08rem}#r{flex:1;min-width:0;max-height:26vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:break-word;padding:.1rem 0 .04rem .08rem}#r.hint{color:var(--soft)}#r.bad{color:var(--a)}#kt button{min-height:.44rem;border-radius:.22rem;padding:0 .18rem}#kc,#kw{color:var(--a)}.can{flex-wrap:wrap}.can #r{flex:1 1 auto}#kw{margin-right:auto}
 #kt:not(.dec) #ok,.dec #no svg{display:none}#kt:not(.dec) #no{flex:none;width:.44rem;min-width:.44rem;padding:0;color:var(--soft)}#kt:not(.dec) #no span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%)}
 .dec{flex-wrap:wrap;justify-content:flex-end}.dec #r{flex:1 0 100%%}.dec #r:empty{display:none}.dec #kc{margin-right:auto;padding:0 .08rem!important}.dec #no{border:1px solid var(--line)}#ok{background:var(--a);color:var(--on);font-weight:600}
 /* the box to ask in: about what, the words, and how */
@@ -2276,7 +2277,7 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id=fb hidden><input id=fi type=search placeholder=Find enterkeyhint=search autocapitalize=off aria-label="Find in this text"><span id=fn></span><button id=fu aria-label="The one before"><svg><use href="#i-up"/></svg></button><button id=fd aria-label="The next one"><svg><use href="#i-down"/></svg></button><button id=fx aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
 <div id=kit><button data-k=b aria-label="Bold">B</button><button data-k=i aria-label="Emphasis"><i>I</i></button><button data-k=h aria-label="Heading">§</button><button data-k=l aria-label="List">•</button><button data-k=m aria-label="Formula in the line">$</button><button data-k=n aria-label="Add a formula, table, figure or diagram"><svg><use href="#i-plus"/></svg></button><button data-k=u aria-label="Undo"><svg><use href="#i-undo"/></svg></button><button data-k=r aria-label="Redo"><svg><use href="#i-redo"/></svg></button><button data-k=a class=tk aria-label="Talk about this piece"><svg><use href="#i-talk"/></svg></button><button id=dn>Done</button></div>
 <button id=pill>Talk</button>
-<section id=k aria-label="Talk"><div><div id=kt><div id=r role=log aria-live=polite></div><button id=kc hidden></button><button id=no><svg><use href="#i-x"/></svg><span>Close</span></button><button id=ok>Keep it</button></div>
+<section id=k aria-label="Talk"><div><div id=kt><div id=r role=log aria-live=polite></div><button id=kc hidden></button><button id=kw hidden></button><button id=no><svg><use href="#i-x"/></svg><span>Close</span></button><button id=ok>Keep it</button></div>
 <div id=f><div id=km hidden><span></span><button id=kx aria-label="Not about these words"><svg><use href="#i-x"/></svg></button></div><textarea id=q rows=1 enterkeyhint=send placeholder="What should change? Or ask" aria-label="Say something"></textarea>
 <div id=kd><select id=a aria-label="Talk with"></select><i></i><button id=y aria-label="The language you speak"></button><button id=u><svg viewBox="0 0 24 24"><path d="M12 3.5a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0V6A2.5 2.5 0 0 1 12 3.5zM6 11a6 6 0 0 0 12 0M12 17v3.5"/><path class=x d="M4 4l16 16"/></svg></button><button id=m><svg><use href="#i-wave"/></svg><span></span></button><button id=go aria-label="Send"><svg><use href="#i-send"/></svg></button></div></div>
 <div id=ku></div></div></section>
@@ -2323,7 +2324,7 @@ document.addEventListener('visibilitychange',function(){ // come back to after a
 
 SCRIPT = r"""(function(){
 var D=document,W=window,R=D.documentElement,P=$('p'),me=(Math.random()+'').slice(2,10),
- E={},B=[],ed=null,count=0,Q=[],busy=false,was='',shift=false,choice=['','','quick'],offer=[],asked=false,talk=null,picked=null,hear=null,fading=0,drawing=0,later=null,waits=0,made=null;
+ E={},B=[],ed=null,count=0,Q=[],busy=false,was='',shift=false,choice=['','','quick'],offer=[],asked=false,talk=null,picked=null,hear=null,fading=0,drawing=0,later=null,waits=0,made=null,all='text';
 function $(i){return D.getElementById(i)}
 function keep(k,v){try{if(v===undefined)return W.localStorage.getItem(k);W.localStorage.setItem(k,v)}catch(e){}return null}
 function each(l,f){for(var i=0;i<l.length;i++)f(l[i],i)}
@@ -2784,7 +2785,7 @@ function arrange(want){ // the pieces in their order; those that stay are not to
 function update(d){
  var k,i,t,x,want=[],seen=false,first=d.path!==path,saved=!$('sv').hidden&&!d.dirty;
  if(first&&path&&talk){if(talk.whole)end(false,true);say('Another file was opened in the terminal.')}
- path=d.path;tikz=d.tikz;
+ path=d.path;tikz=d.tikz;all=d.all;
  for(k in d.html){t=D.createElement('div');t.innerHTML=d.html[k][0];E[k]={e:t.firstChild,kind:d.html[k][1],src:d.html[k][2]}}
  B=[];
  for(i=0;i<d.order.length;i++){k=d.order[i];x=d.rows[i];B.push({k:k,lo:x[0],hi:x[1],glue:x[2]});
@@ -2861,7 +2862,7 @@ function chosen(){ // the passage that is marked: in the open piece, or on the p
  return{a:a,z:z,src:src,i:i,j:k}}
 function begin(){
  var c=chosen()||picked,g,b,i,x;if(talk||has('alone'))return;if(has('panel'))panel(false);sizing(false);find(false);if(!c){entire();return}
- if(c.bad){say('Could not locate those words. Mark a passage in the LaTeX code or clear the selection.');return}
+ if(c.bad){say('Could not locate those words. Mark them within one paragraph or in the LaTeX code, or talk about all of it.',[['Whole '+all,function(){if(!talk)entire()}]]);return}
  if(c.g){g=c.g;if(g.bad)return;flush(g)}
  else{b=B[c.i];if(!b||!E[b.k]||E[b.k].e.parentNode!==P)return;stop();g=piece('p',c.src,b.lo,b.k);
   x=E[b.k].e;x.parentNode.replaceChild(g.e,x);for(i=c.i+1;i<=c.j;i++)E[B[i].k].e.remove();
@@ -2873,17 +2874,20 @@ function begin(){
   talk=g;g.talk=true;g.pre=r.left;g.was=g.now=r.text;g.post=r.right;
   g.view=D.createElement('div');g.view.className='view';g.e.appendChild(g.view);g.e.classList.add('talk');
   opened();see(g.e)})}
-function entire(){ // nothing is marked: all of it
+function wider(){ // from a passage to all of it: the conversation goes on, and what is in the box stays
+ if(!narrow())return;talk=null;stop();entire(true)}
+function narrow(){var g=talk;return!!g&&!g.whole&&!g.open&&g.now===g.was&&!!choice[0]}
+function entire(on){ // nothing is marked, or on: from a passage. All of it
  var n=me+(++count);stop();send({'do':'whole',n:n},function(r){
-  if(!r.ok){refused(r);return}if(talk||ed)return;
-  talk={whole:true,n:n,was:r.text,now:r.text,rows:r.rows,parts:[],pre:'',post:'',lo:r.rows[0]};opened()})}
-function opened(){
+  if(on&&!talk&&(!r.ok||ed))shut(null);if(!r.ok){refused(r);return}if(talk||ed)return;
+  talk={whole:true,n:n,was:r.text,now:r.text,rows:r.rows,parts:[],pre:'',post:'',lo:r.rows[0]};opened(on)})}
+function opened(on){
  if(W.getSelection)W.getSelection().removeAllRanges();picked=null;W.clearTimeout(fading);flag('marked',false);say('');chip();
- talk.at=-1;flag('talking',true);flag('away',false);deeper();$('q').value='';models();lists();paint();$('q').focus();
+ talk.at=-1;flag('talking',true);flag('away',false);deeper();if(!on)$('q').value='';models();lists();paint();$('q').focus();
  $('ku').textContent=talk.whole?'Sends the visible file and title with your question':'Sends this passage, nearby text and the title';
- send({'do':'warm'});signs();if(keep('inkVoice')==='1')voice(true)}
+ send({'do':'warm'});signs();if(on?chat:keep('inkVoice')==='1')voice(true)}
 function tell(s,c){$('r').textContent=s;$('r').className=c||''}
-function hint(){tell(!choice[0]?'To talk about this text, install Claude Code or Codex on this computer.':talk.whole?'About the whole text. Mark words to talk about just those.':'About this passage.',choice[0]?'hint':'')}
+function hint(){tell(!choice[0]?'To talk about this text, install Claude Code or Codex on this computer.':talk.whole?'About the whole '+all+'. Mark words to talk about just those.':'About this passage.',choice[0]?'hint':'')}
 function see(e){ // brings a place between the bar and the sheet
  if(!e)return;var r=e.getBoundingClientRect(),h=$('k').firstElementChild.getBoundingClientRect().top;if(h<160/least)h=W.innerHeight*.6;
  if(r.top<64/least||r.top>h-60/least||r.bottom>h&&r.bottom-r.top<h-80/least)W.scrollBy(0,r.top-Math.max(72/least,Math.min(h/3,h-20/least-(r.bottom-r.top))))}
@@ -2908,9 +2912,10 @@ function answer(d){
  if(d.done){g.at=-1;paint();if(g.whole&&g.parts.length){g.at=0;see(g.parts[0].e)}}else if(!drawing)drawing=W.setTimeout(paint,g.whole?300:40);
  if(d.done&&g.next){q=g.next;g.next='';t=$('q').value;$('q').value=q;ask();$('q').value=t;grow($('q'))}
  else if(d.done&&chat&&!said)speak(plain($('r').textContent));signs()}
+function shut(kept){voice(false);talk=null;flag('talking',false);shallower();lists();$('km').hidden=true;send({'do':'hush',kept:kept})}
 function end(yes,quiet){
  var g=talk,m,changed;if(!g)return;if(yes&&(g.open||g.now===g.was))return;changed=g.now!==g.was&&!g.open;
- voice(false);talk=null;flag('talking',false);shallower();lists();$('km').hidden=true;send({'do':'hush',kept:g.now===g.was&&!g.open?null:yes});
+ shut(g.now===g.was&&!g.open?null:yes);
  m={'do':'swap',n:g.n,text:g.now};
  function take(){send(m,function(r){if(r.ok)kept();else say(r.why,[['Copy the new text',function(){copy(g.now)}]],true)})}
  function kept(){say('Kept.',[['Undo',function(){undo(true)}]])}
@@ -2932,7 +2937,7 @@ function signs(){ // the buttons of the talk: what can be done now
  u.hidden=!chat;u.className=muted?'off':'';u.setAttribute('aria-label',t);u.setAttribute('title',t);
  $('y').textContent=tongue().slice(0,2).toUpperCase();$('y').hidden=!chat||tongues().length<2;
  if(!g)return;n=g.whole?g.parts.length:0;s=g.open&&!q;
- $('ok').disabled=g.open||g.now===g.was;$('no').lastChild.textContent=g.open||g.now!==g.was?'Go back':'Close';$('kt').className=g.now===g.was?'':'dec';
+ $('ok').disabled=g.open||g.now===g.was;$('no').lastChild.textContent=g.open||g.now!==g.was?'Go back':'Close';$('kt').className=g.now!==g.was?'dec':narrow()?'can':'';$('kw').hidden=!narrow();$('kw').textContent='Whole '+all;
  $('kc').hidden=n<2;$('kc').textContent=g.at<0?n+' places':Math.min(g.at+1,n)+' of '+n;
  go.firstChild.firstChild.setAttribute('href',s?'#i-stop':'#i-send');go.setAttribute('aria-label',s?'Stop':'Send');go.className=g.open||q?'':'idle'}
 function voice(on){chat=!!on&&!!ears();silent=0;hush();deaf();if(chat)listen();signs()}
@@ -2958,6 +2963,7 @@ function obey(s,lead){ // a few words are for the page itself; only when they ar
  if(/^(ok |okay |yes |tak )?(keep( it| this| that)?|zachowaj( to)?|zostaw( to)?)$/.test(w)){
   if(talk.open||talk.now===talk.was)speak(talk.open?'Not finished yet.':'Nothing has changed yet.','en-US');else end(true)}
  else if(/^((go )?back( to mine)?|discard( it)?|cofnij( to)?|wróć)$/.test(w))end(false);
+ else if(narrow()&&/^(the |take the )?(whole|entire) (chapter|text)$|^(weź )?cały (rozdział|tekst)$/.test(w))wider();
  else if(/^(stop( listening)?|quiet|be quiet|cisza|koniec)$/.test(w)){chat=false}
  else if(/^(please )?read( it| this| that)?( out| back)?( aloud| loud| to me)?$|^(prze)?czytaj( to)?$/.test(w))speak(plain(talk.now),R.lang||'en');
  else if(/^(mute( the)?( mic(rophone)?)?|(turn (the )?)?mic(rophone)? off|turn off the mic(rophone)?|wycisz( mikrofon)?|wyłącz mikrofon)$/.test(w))mute(true);
@@ -3066,7 +3072,7 @@ $('lw').addEventListener('input',function(){var v=+$('lw').value;soon(function()
 $('ls').addEventListener('change',settle);$('lw').addEventListener('change',settle);grip('gl',-1);grip('gr',1);
 W.addEventListener('resize',function(){turned();var d=LK.pin==='1'&&has('wide');if(d!==has('dock')&&(has('dock')||has('panel')||d&&LK.dock==='1')){var k=LK.dock;panel(d);LK.dock=k}if(talk)see(talk.whole?(talk.parts[Math.max(0,talk.at)]||{}).e:talk.e)});if(W.visualViewport)W.visualViewport.addEventListener('resize',turned);
 W.addEventListener('scroll',function(){scrolled();W.clearTimeout(resting);resting=W.setTimeout(note,Math.max(120,quiet-new Date()))});
-tap('sv',function(){save()});tap('t',function(){if(talk)end(false);else begin()});tap('pill',function(){begin()});
+tap('sv',function(){save()});tap('t',function(){if(talk)end(false);else begin()});tap('pill',function(){begin()});tap('kw',wider);
 tap('go',function(){if(talk&&talk.open&&!$('q').value.trim())halt();else ask()});tap('ok',function(){end(true)});tap('no',function(){end(false)});tap('m',function(){if(speaking){hush();listen();signs();return}if(!chat&&muted)mute(false);voice(!chat);keep('inkVoice',chat?'1':'')});tap('u',function(){mute(!muted)}); // a tap while it speaks: your turn
 tap('y',function(){var l=tongues();keep('inkTongue',l[(l.indexOf(tongue())+1)%l.length]);voice(true)});
 $('ly').addEventListener('change',function(){keep('inkTongue',$('ly').value);mouths();signs()});$('lv').addEventListener('change',function(){keep('inkRead.'+stem(tongue()),$('lv').value);sample()});
@@ -3207,6 +3213,11 @@ def talks(doc, **new):
                 d[doc] = t  # the most recent goes last
             note("talks.json", dict(list(d.items())[-300:]))
         return t
+
+
+def extent(lines):
+    """What all of a file is to its author: a chapter, or a text."""
+    return "chapter" if sum(isinstance(x, str) and bool(re.match(r"\s*\\chapter\b", x)) for x in lines) == 1 else "text"
 
 
 def revise(passage, reply):
@@ -3864,7 +3875,7 @@ class Page:
             order, rows, fresh = ["empty"], [[n, n, False]], {"empty": ["<p class=n>\u200b</p>", "p", st["lines"][n]]}
         return {"order": order, "rows": rows, "html": fresh, "title": st["title"], "at": f"{st['path']}:{st['row']}:{st['col']}", "words": st["words"],
                 "dirty": st["dirty"], "pdf": st["pdf"], "live": "".join(live) if r and r["kind"] == "m" else None, "look": self.look(), "choice": [*whom(self.cfg), "careful" if self.cfg.careful else "quick"],
-                "path": st["path"], "went": st["went"], "made": self.ready, "talks": self.cfg.talk, "tikz": bool(self.press and self.press.tikz)}
+                "path": st["path"], "all": extent(st["items"]), "went": st["went"], "made": self.ready, "talks": self.cfg.talk, "tikz": bool(self.press and self.press.tikz)}
 
     def look(self):
         """Fonts, colours and headings, as style. What was seen last time serves until LaTeX has answered."""
@@ -4363,7 +4374,7 @@ class Page:
                 visible.extend([None] * len(x.lines))
             else:
                 visible.append(None if x.lstrip().startswith("%") else x)
-        whole, r = m["do"] == "whole", self.region
+        whole, everything, r = m["do"] == "whole", extent(visible), self.region
         lo, hi, left, right = 0, len(lines) - 1, "", ""
         if not whole:
             if not r or r["who"] != m["who"] or r["n"] != m["n"] or r["version"] != b.version or r.get("conflict"):
@@ -4407,7 +4418,7 @@ class Page:
         if len(self.reviews) >= 8 and m["who"] not in self.reviews:
             del self.reviews[next(iter(self.reviews))]
         n = m.get("n") or os.urandom(12).hex()
-        self.reviews[m["who"]] = dict(n=n, buffer=b, path=b.path, version=b.version, whole=whole, lo=lo, hi=hi,
+        self.reviews[m["who"]] = dict(n=n, buffer=b, path=b.path, version=b.version, whole=whole, all=everything, lo=lo, hi=hi,
                                       left=left, right=right, folds=folds, title=title, text=text, before=before, after=after)
         return {"ok": True, "n": n, "text": text, "rows": rows, "left": left, "right": right}
 
@@ -4771,7 +4782,7 @@ class Page:
                     folder = was["folder"]
                 os.makedirs(folder, exist_ok=True)
                 self.agent = Agent(who[1], folder, who[2], who[3], old)
-                self.agent.who = who
+                self.agent.who, self.agent.about = who, None
             return self.agent
         if what != "hush" and not self.cfg.talk:
             return {"ok": False, "why": "Talk is off. Settings can bring it back"}
@@ -4810,14 +4821,16 @@ class Page:
                             said.insert(0, f"They have highlighted these words, and speak about them:\n<words>\n{m['focus']}\n</words>\n")
                         if agent.told != m["passage"]:
                             said.insert(0, f"The passage now reads:\n<passage>\n{m['passage']}\n</passage>\n")
-                        if agent.told is None:
+                        if agent.about is not review:  # the first question, or the first about another part of the text
                             st, known = self.state, talks(agent.who[0])
                             if review["whole"]:
                                 about = "The passage is the whole text" + (f" of {os.path.basename(st['path'])}, one of the document's files." if st["root"] and st["root"] != st["path"] else ".")
+                                about += f" You can change all of it. When they ask for something that concerns the whole {review['all']}, go through it from beginning to end and send every change in this one answer."
                             else:
                                 about = "Just before the passage:\n%s\n\nJust after it:\n%s" % (review["before"], review["after"])
+                                about += f"\n\nIf what they ask for has to change the text outside the passage, tell them to press \"Whole {review['all']}\", and that you can do it then."
                             said = [f"Document: {review['title']}\n\n{about}\n"] + said
-                            if agent.old:
+                            if agent.old and agent.told is None:
                                 said.insert(0, "They come back to the document with a passage they have marked now." + {
                                     True: " They kept your last revision.", False: " They did not keep your last revision."}.get(known.get("kept"), "") + "\n")
                         talks(agent.who[0], **{agent.name: agent.id, "kept": None})
@@ -4839,6 +4852,7 @@ class Page:
                     agent.busy = False
                     now, wrong = revise(m["passage"], reply)
                     review.update(text=m["passage"], proposal=now)
+                    agent.about = review
                     agent.told = "" if wrong else m["passage"] if now is None else now  # "": to be sent again
                 out(reply=reply, done=True, now=now, why=wrong)
             except (OSError, ValueError, KeyError) as e:
