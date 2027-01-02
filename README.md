@@ -24,6 +24,8 @@ A quiet LaTeX editor for the terminal, made for writing on an Android phone or t
 
   Or have the conversation aloud: tap **Voice** and speak. The text changes, the answer is read to you, and it listens again. Say "keep it", "go back", "read it to me" or "stop", in English or Polish; tap the button while it speaks to take your turn, and the button beside it to change the language it listens for, if your browser is set to more than one. **Settings** on the page has the voice that reads to you, from those your browser offers; each is heard when you choose it.
 
+  Browsers' voices can sound like machines. For a natural one, paste an API key of [ElevenLabs](https://elevenlabs.io/app/developers/api-keys) in **Settings** and choose among its voices; the same one reads in every language. The key needs access to Text to Speech and permission to read Voices. If ElevenLabs cannot be reached or your credits run out, Texadillo says so and the browser's voice reads on.
+
   The microphone button, or Ctrl+M, turns the microphone off and on. Off means off at once: nothing more is heard, what was heard so far is not sent, and it stays off, also the next time you talk, until you turn it on. The conversation goes on meanwhile: type, and the answer is still read to you.
 - **It remembers what you said.** Each document has one conversation, which goes on when you mark another passage or come back another day. Start a new one in Settings when you like.
 - **Settings are a tap away.** ^L in the terminal, or **Settings** on the page: the model to talk with, from the list that Claude Code and Codex give for your account; quick or careful answers, or no Talk at all; colours, library folder, hidden notes. The page also has the language you speak and the voice that reads to you. There is no file to edit.
@@ -68,7 +70,7 @@ Git needs `git` installed. It works with your own git settings, name and keys, a
 
 Talk needs `claude` (Claude Code) or `codex` installed and signed in. Choose the program and model in Settings. When you ask for something, Anthropic or OpenAI receives your request, the document title, your selection and some nearby text. With nothing selected, or when you press **Whole chapter**, Talk sends the body of the open file and may include the chapter name. From 0.14.1, Talk leaves out the preamble, hidden notes and full comment lines. Inline comments can still be sent. If Talk cannot locate a selection, it stops so you can select the passage again. **Update before using Talk in 0.14.0.** That version can send hidden text or the entire file even when you select a passage.
 
-The agents start without tools. Claude Code and Codex keep conversations in their own folders on this device. Texadillo remembers which conversation belongs to each document. Voice uses the browser's speech recognition and voices, which may send audio and the words read aloud to the browser's provider. The microphone switches off when you turn it off, while Texadillo speaks, after three silences and when you leave the page. Your keyboard's dictation works too.
+The agents start without tools. Claude Code and Codex keep conversations in their own folders on this device. Texadillo remembers which conversation belongs to each document. Voice uses the browser's speech recognition and voices, which may send audio and the words read aloud to the browser's provider. If you add a key of ElevenLabs and choose one of its voices, the words read aloud are sent to ElevenLabs instead, which may charge your account and keep them in its history. They are sent a few sentences at a time, so what you interrupt is not sent to the end. The key is kept in `~/.config/texadillo/elevenlabs.key`, which only you can read, and is sent to nobody else; **Remove the key** in Settings deletes it. The microphone switches off when you turn it off, while Texadillo speaks, after three silences and when you leave the page. Your keyboard's dictation works too.
 
 ## Phones, foldables and tablets
 
@@ -104,14 +106,15 @@ If something looks wrong on a screen, `~/.local/state/texadillo/screens.json` an
 python3 tests/files.py       # files, search, and the text in them; no browser needed
 python3 tests/storage.py     # save failures, draft recovery and undo
 python3 tests/passages.py    # passage privacy and concurrent edits
+python3 tests/voice.py       # the voice of ElevenLabs, its key, and what goes wrong
 python3 tests/preview.py     # LaTeX preview cache, retries and cancellation
 python3 tests/terminal.py    # the program in a terminal
 python3 tests/git.py [commit|pull|merge|run|wait|keys]   # git, with a folder in the place of the server
-CHROME=/path/to/chrome-headless-shell python3 tests/look.py [panel|git|write|draw|code|keys|looks|bar|sizes|card|talk|whole|passages]
+CHROME=/path/to/chrome-headless-shell python3 tests/look.py [panel|git|write|draw|code|keys|looks|bar|sizes|card|talk|whole|voice|passages]
 CHROME=/path/to/chrome-headless-shell python3 tests/site.py   # the public website
 ```
 
-They use a made-up library in a temporary folder, and never your settings, documents, git settings or browser. In `look.py` a stand-in answers for Claude, so nothing is sent; `write` and `draw` run LaTeX. On a phone, run one part at a time: Android stops apps that have too many programs open. [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) has a `chrome-headless-shell`.
+They use a made-up library in a temporary folder, and never your settings, documents, git settings or browser. Stand-ins answer for Claude and for ElevenLabs, so nothing is sent; `write` and `draw` run LaTeX. On a phone, run one part at a time: Android stops apps that have too many programs open. [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) has a `chrome-headless-shell`.
 
 ## Status
 

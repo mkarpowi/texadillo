@@ -1,8 +1,8 @@
 """The page in a real browser: CHROME=/path/to/chrome-headless-shell python3 tests/look.py [part ...]
-Parts: panel, git, write, draw, code, pdf, keys, looks, bar, sizes, card, talk, whole, passages. Without a name, all of them."""
+Parts: panel, git, write, draw, code, pdf, keys, looks, bar, sizes, card, talk, whole, voice, passages. Without a name, all of them."""
 import json, os, subprocess, sys, time, urllib.error, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stage import Browser, Stage
+from stage import Browser, Eleven, Stage
 from book import FILES, ONE
 
 N = [0, 0]
@@ -1166,6 +1166,108 @@ def part_whole():
     s.wait(lambda: len(Parrot.asked) == asked + 1, 5, "for the question")
     ok("after that these are words like any others", Parrot.asked[-1].endswith("the whole text"), Parrot.asked[-1])
     same("no mistakes in the page, aloud", b.errors, [])
+    b.close(), s.close()
+
+
+MOUTH = """window.said=[];window.SpeechSynthesisUtterance=function(t){this.text=t};
+Object.defineProperty(window,'speechSynthesis',{value:{getVoices:function(){return[{name:'Robot',voiceURI:'robot',lang:'en-GB'}]},cancel:function(){},speak:function(u){said.push(u.text);setTimeout(function(){u.onend()},20)}}});
+Object.defineProperty(navigator,'languages',{get:function(){return['en-GB','pl-PL']}});"""
+
+
+def part_voice():
+    """ElevenLabs reads the answers, or the browser if that fails."""
+    el = Eleven()
+
+    def prepare(t):
+        before(t)
+        t.ELEVEN = el.url
+    s, b = start(prepare=prepare)
+    b("Page.addScriptToEvaluateOnNewDocument", source=MOUTH + EAR)
+    b.go("about:blank")
+
+    def again():
+        b.go(s.url)
+        b.wait("document.readyState==='complete'&&!!window.hears&&document.querySelectorAll('#p>p').length>1")
+
+    def choose(v):
+        b.js("(function(){var e=document.getElementById('lv');e.value=%s;e.dispatchEvent(new Event('change'))})()" % json.dumps(v))
+
+    def heard(n, why):
+        s.wait(lambda: len(el.said) >= n, 8, why)
+    again()
+    b.tap("#z")
+    b.js("document.getElementById('l').scrollTop=1e4")
+    b.tap("#lf")
+    b.type("sk_wrong_wrong_wrong")
+    b.key("Enter")
+    b.wait("/Invalid API key/.test(document.getElementById('n').textContent)", 5)
+    ok("a key that does not work is not kept", visible(b, "#lf") and not el.said)
+    b.js("document.getElementById('lf').value=''")
+    b.tap("#lf")
+    b.type(el.KEY)
+    b.tap("#lj")
+    b.wait("document.getElementById('lf').hidden&&document.getElementById('lv').value==='eleven:voiceSara1'", 5)
+    heard(1, "for the sample")
+    same("with a key it reads at once, in the language one speaks", el.said[0], {"text": "This is how I will read to you.", "model_id": "eleven_v4_turbo", "language_code": "en", "voice": "voiceSara1"})
+    same("its voices are beside the browser's own", b.js("[].map.call(document.querySelectorAll('#lv option'),function(o){return o.textContent})"), ["The browser's usual voice", "Robot", "Ada, my own", "Sara", "Zoe"])
+    same("the key is not on the page", b.js("document.getElementById('lf').value+(document.documentElement.outerHTML.indexOf(%s)>=0)" % json.dumps(el.KEY)), "false")
+    choose("eleven:voiceZoe02")
+    heard(2, "for the sample of another")
+    s.wait(lambda: s.ed.page.reader == ["voiceZoe02", "Zoe"], 5, "for the choice")
+    for w, h in ((320, 640), (412, 915), (740, 360), (1280, 800)):
+        b.screen(w, h, w < 1000)
+        time.sleep(.2)
+        b.js("document.getElementById('l').scrollTop=1e4")
+        same(f"the settings with a key at {w}", b.js(SEEN % "'#l'"), [])
+    b.screen(412, 915, True)
+    # it is there the next time, and reads the answers
+    again()
+    b.tap("#t")
+    b.wait("document.body.classList.contains('talking')")
+    b.tap("#m")
+    Parrot.says[:], n = ["It is a quiet opening. I would keep it."], len(el.said)
+    b.js("hears('what do you think')")
+    heard(n + 1, "for the answer")
+    same("the answer is read by the voice that was chosen", (el.said[-1]["text"], el.said[-1]["voice"]), ("It is a quiet opening. I would keep it.", "voiceZoe02"))
+    b.wait("document.querySelector('#m span').textContent==='Listening'", 8)
+    same("and the browser's own is silent", b.js("said"), [])
+    # a long one, and one's own turn in the middle of it
+    long = [f"This is sentence number {i}, and it goes on for a little while so that it takes some time to say." for i in range(30)]
+    Parrot.says[:], n = [" ".join(long)], len(el.said)
+    b.js("hears('tell me more')")
+    heard(n + 3, "for the third part")
+    got = "".join(x["text"] for x in el.said[n:])
+    ok("a long answer comes in parts, in order, the first one short", " ".join(long).startswith(got.strip()) and len(el.said[n]["text"]) <= 200 and max(len(x["text"]) for x in el.said[n:]) <= 600, [len(x["text"]) for x in el.said[n:]])
+    b.tap("#m")
+    time.sleep(.1)
+    n = len(el.said)
+    time.sleep(1)
+    same("a tap stops it, and nothing more is asked for", (len(el.said), text(b, "#m span")), (n, "Listening"))
+    # it fails in the middle
+    el.why["number 5,"] = "Quota exceeded."
+    Parrot.says[:] = [" ".join(long[:8])]
+    b.js("said.length=0;hears('and now')")
+    b.wait("document.getElementById('n').textContent==='ElevenLabs: Quota exceeded. The browser reads meanwhile.'", 8)
+    b.wait("document.querySelector('#m span').textContent==='Listening'&&said.length>0", 8)
+    spoken, failed = b.js("said"), el.said[-1]["text"]
+    same("the browser reads on from there, and nothing is left out", "".join(spoken), " ".join(long[:8])[" ".join(long[:8]).index(failed):])
+    # the browser's own again
+    b.tap("#no")
+    b.wait("!document.body.classList.contains('talking')", 5)
+    time.sleep(.2)
+    b.tap("#z")
+    b.wait("document.querySelectorAll('#lv optgroup option').length===3", 5)
+    n = len(el.said)
+    choose("robot")
+    s.wait(lambda: s.ed.page.reader is None, 5, "for the browser's voice")
+    time.sleep(.3)
+    same("the browser's own voice can be had back", (len(el.said), b.js("document.getElementById('lv').value"), b.js("said[said.length-1]")), (n, "robot", "This is how I will read to you."))
+    b.js("document.getElementById('l').scrollTop=1e4")
+    b.tap("#lj")
+    click_text(b, "#n button", "Remove")
+    b.wait("!document.getElementById('lf').hidden&&document.querySelectorAll('#lv optgroup').length===0", 5)
+    ok("the key is taken away", not os.path.exists(s.work + "/config/texadillo/elevenlabs.key"))
+    same("no mistakes in the page", b.errors, [])
     b.close(), s.close()
 
 

@@ -127,6 +127,61 @@ class Stage:
         shutil.rmtree(self.work, ignore_errors=True)
 
 
+class Eleven:
+    """In the place of ElevenLabs, on this computer: it knows one key, and keeps what it was asked."""
+    KEY = "sk_" + "0123456789abcdef" * 3
+
+    def __init__(self):
+        import http.server, io, wave
+        me, self.said, self.keys, self.why, self.away = self, [], [], {}, ""
+        out = io.BytesIO()
+        with wave.open(out, "wb") as w:  # a moment of silence
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(8000), w.writeframes(bytes(2 * 1600))
+        self.sound = out.getvalue()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def tell(self, code, body, kind="application/json"):
+                self.send_response(code)
+                if code == 302:
+                    self.send_header("Location", me.away)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def refused(self, code, why):
+                self.tell(code, json.dumps({"detail": {"status": "x", "message": why}}).encode())
+
+            def known(self):
+                me.keys.append(self.headers.get("xi-api-key"))
+                if me.away and not self.path.startswith("/away"):
+                    self.tell(302, b"")
+                elif me.keys[-1] != me.KEY:
+                    self.refused(401, "Invalid API key")
+                else:
+                    return True
+
+            def do_GET(self):
+                if self.known():
+                    page = "next_page_token=two" in self.path
+                    v = [("voiceZoe02", "Zoe", "premade")] if page else [("voiceMine1", "Ada, my own", "cloned"), ("voiceSara1", "Sara", "premade")]
+                    self.tell(200, json.dumps({"voices": [{"voice_id": a, "name": b, "category": c} for a, b, c in v], "has_more": not page, "next_page_token": None if page else "two"}).encode())
+
+            def do_POST(self):
+                m = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if self.known():
+                    me.said.append(dict(m, voice=self.path.split("?")[0].rsplit("/", 1)[1]))
+                    why = next((w for x, w in me.why.items() if x in m["text"]), "")
+                    self.refused(402, why) if why else self.tell(200, me.sound, "audio/mpeg")
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+
 class Browser:
     """Chrome, over its own debugging line."""
     def __init__(self, chrome, folder):

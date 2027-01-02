@@ -47,6 +47,7 @@ On the page (^R)
   from a passage, press Whole chapter to go on about all of it; words you mark meanwhile
   are what you say next is about
   Voice: a conversation aloud. Say "keep it", "go back", "read it" or "stop"; tap to interrupt
+  a more natural voice: add your ElevenLabs key in Settings, and choose one of its voices
   the microphone button (or ^M) turns the microphone off and on; the conversation goes on
   Talk remembers what was said about a document, also another day
   Settings: size and width of the text, colours, all of the LaTeX, the PDF, the model to
@@ -61,6 +62,7 @@ import re, select, shutil, signal, subprocess, sys, tempfile, termios, threading
 
 HOME = os.path.expanduser("~")
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "texadillo", "config")
+ELEVENKEY = os.path.join(os.path.dirname(CONFIG), "elevenlabs.key")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "texadillo")
 TERMUX = "/data/data/com.termux/files/usr"
 VERSION = "0.14.2"
@@ -2252,9 +2254,9 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 #gt{flex:1;overflow:auto;outline:0;padding:.14rem .18rem .5rem;font:.17rem/1.55 page,Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}#gt.raw{font:.13rem/1.5 ui-monospace,monospace}#gt h4,#gt em{display:block;font:600 .13rem/1.4 var(--ui);color:var(--soft);margin:.16rem 0 .06rem}#gt em{font-weight:400;margin:0 0 .1rem}#gt hr{border:0;border-top:1px dashed var(--line);margin:.12rem 0}
 /* the settings */
 #l{display:none;position:fixed;left:var(--off);right:0;bottom:0;z-index:8;background:var(--paper);border-top:1px solid var(--line);font:.15rem/1.4 var(--ui);padding:.12rem .18rem calc(.14rem + env(safe-area-inset-bottom,0px));max-height:82%%;overflow-y:auto}.sizing #l{display:block}#l>div{max-width:5.6rem;margin:0 auto}
-.row{display:flex;gap:.08rem;align-items:center;margin:.04rem 0}.row>button{flex:1;min-width:0;border:1px solid var(--line)}.row>.on{border-color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}.row>span{flex:none;width:4.6em;color:var(--soft)}.row input{flex:1;min-width:0;height:.44rem;margin:0;accent-color:var(--a)}.row select{flex:1;min-width:0}
+.row{display:flex;gap:.08rem;align-items:center;margin:.04rem 0}.row>button{flex:1;min-width:0;border:1px solid var(--line)}.row>.on{border-color:var(--a);box-shadow:inset 0 0 0 1px var(--a)}.row>span{flex:none;width:4.6em;color:var(--soft)}.row input{flex:1;min-width:0;height:.44rem;margin:0;accent-color:var(--a)}.row select{flex:1;min-width:0}#le span{width:auto}#le input{border:0;color:inherit;padding:0 .12rem;background:var(--tint);border-radius:.12rem;font-size:.16rem}#le input+button{flex:none;padding:0 .18rem}#le small{display:block;color:var(--soft);font-size:.125rem;margin:.02rem 0 .08rem}
 #lo button{min-height:.74rem;padding:.06rem}#lo b{display:block;font:400 .21rem/1.1 page,Georgia,serif}#lo small{font-size:.13rem}#lh{border-top:1px solid var(--line);margin-top:.1rem;padding-top:.12rem}
-.low #l>div{max-width:9rem;display:grid;grid-template-columns:1fr 1fr;gap:0 .24rem;align-items:center}.low #lo button{min-height:.48rem;padding:.02rem}.low :is(#lh,#lz){grid-column:1/3}
+.low #l>div{max-width:9rem;display:grid;grid-template-columns:1fr 1fr;gap:0 .24rem;align-items:center}.low #lo button{min-height:.48rem;padding:.02rem}.low :is(#lh,#lz,#le){grid-column:1/3;min-width:0}
 /* talking it through */
 #pill{display:none;position:fixed;left:calc(var(--off) + (100%% - var(--off))/2);bottom:calc(.26rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%%);z-index:5;background:var(--a);color:var(--on);font:600 .16rem var(--ui);padding:0 .28rem;border-radius:.99rem}.marked:not(.talking):not(.writing):not(.panel):not(.sizing) #pill{display:block}
 #k{position:fixed;left:var(--off);right:0;bottom:0;z-index:5;display:none;justify-content:center;pointer-events:none;font:.16rem/1.45 var(--ui)}.talking #k{display:flex}
@@ -2295,6 +2297,7 @@ svg{width:.24rem;height:.24rem;fill:none;stroke:currentColor;stroke-width:1.7;st
 <label class=row id=lh><span>Talk</span><select id=lo1><option value=on>On</option><option value=off>Off, only read and write</option></select></label>
 <label class="row tk"><span>With</span><select id=la></select></label><label class="row tk"><span>Answers</span><select id=lq><option value=quick>Quick</option><option value=careful>Careful, takes longer</option></select></label>
 <label id=lt class="row tk"><span>You speak</span><select id=ly></select></label><label id=lu class="row tk"><span>Voice</span><select id=lv></select></label>
+<div id=le class=tk><div class=row><span>ElevenLabs</span><input id=lf type=password autocomplete=off autocapitalize=off spellcheck=false placeholder="Paste your API key" aria-label="Your ElevenLabs API key"><button id=lj>Add</button></div><small>Natural voices, with your own key. What is read aloud is sent to ElevenLabs, which may charge you for it.</small></div>
 <div class="row tk"><button id=lz>Start a new conversation</button></div></div></div>
 <div id=n role=status hidden></div><script>var INK=%(mine)s,LOOK=%(looks)s;</script><script>
 %(script)s
@@ -2324,7 +2327,7 @@ document.addEventListener('visibilitychange',function(){ // come back to after a
 
 SCRIPT = r"""(function(){
 var D=document,W=window,R=D.documentElement,P=$('p'),me=(Math.random()+'').slice(2,10),
- E={},B=[],ed=null,count=0,Q=[],busy=false,was='',shift=false,choice=['','','quick'],offer=[],asked=false,talk=null,picked=null,hear=null,fading=0,drawing=0,later=null,waits=0,made=null,all='text';
+ E={},B=[],ed=null,count=0,Q=[],busy=false,was='',shift=false,choice=['','','quick'],offer=[],asked=false,talk=null,picked=null,hear=null,fading=0,drawing=0,later=null,waits=0,made=null,all='text',reads=null;
 function $(i){return D.getElementById(i)}
 function keep(k,v){try{if(v===undefined)return W.localStorage.getItem(k);W.localStorage.setItem(k,v)}catch(e){}return null}
 function each(l,f){for(var i=0;i<l.length;i++)f(l[i],i)}
@@ -2400,7 +2403,7 @@ function shrunk(w,l){ // a browser asking for the desktop site lays out 980 pixe
  var v=W.visualViewport?W.visualViewport.scale:1;return w>900&&v<.95&&v<l-.01?v:l}
 function settle(){if(frame){W.cancelAnimationFrame(frame);frame=0;todo()}settled()} // a key moves the slider and leaves it in one go
 function settled(){mine[kind]={size:size,wide:wide};send({'do':'size',kind:kind,size:size,wide:wide})}
-function sizing(on){if(on===has('sizing'))return;if(on){stop();say('');find(false);if(has('panel'))panel(false);if(!has('alone'))models();mouths();colours()}flag('sizing',on);if(on)deeper();else shallower()}
+function sizing(on){if(on===has('sizing'))return;if(on){stop();say('');find(false);if(has('panel'))panel(false);if(!has('alone')){models();ring({},rung)}mouths();colours()}flag('sizing',on);if(on)deeper();else shallower()}
 
 // ---- the other settings: whom to talk with, and how. The program keeps them; the lists come from claude and codex themselves
 function models(){ // what is known at once, and then, after some seconds once a day, what they say now
@@ -2785,7 +2788,7 @@ function arrange(want){ // the pieces in their order; those that stay are not to
 function update(d){
  var k,i,t,x,want=[],seen=false,first=d.path!==path,saved=!$('sv').hidden&&!d.dirty;
  if(first&&path&&talk){if(talk.whole)end(false,true);say('Another file was opened in the terminal.')}
- path=d.path;tikz=d.tikz;all=d.all;
+ path=d.path;tikz=d.tikz;all=d.all;reads=d.reader;
  for(k in d.html){t=D.createElement('div');t.innerHTML=d.html[k][0];E[k]={e:t.firstChild,kind:d.html[k][1],src:d.html[k][2]}}
  B=[];
  for(i=0;i<d.order.length;i++){k=d.order[i];x=d.rows[i];B.push({k:k,lo:x[0],hi:x[1],glue:x[2]});
@@ -2946,7 +2949,7 @@ function mute(on){ // off means off at once: what it has heard so far waits in t
  if(!on&&left){if(q.value===left.all)q.value=left.typed;left=null}
  muted=on;keep('inkMute',on?'1':'');silent=0;if(on)deaf();else listen();signs()}
 function deaf(){var h=hear;hear=null;said='';if(h){h.onresult=h.onerror=h.onend=null;if(h.abort)h.abort();else h.stop()}}
-function hush(){turn++;speaking=false;W.clearTimeout(watch);if(W.speechSynthesis)W.speechSynthesis.cancel()}
+function hush(){turn++;speaking=false;W.clearTimeout(watch);if(player)player.pause();if(W.speechSynthesis)W.speechSynthesis.cancel()}
 function listen(){ // one phrase at a time, which phones do reliably
  var h;if(!chat||muted||hear||speaking||!talk)return;
  h=hear=new (ears())();said='';h.lead=$('q').value; // typed while the microphone was off
@@ -2979,12 +2982,41 @@ function mouths(){
  function option(v,t){return'<option value="'+esc(v)+'">'+esc(t)+'</option>'}
  var t=tongue(),l=tongues(),a=voices(t),r=reader(t);$('lu').style.display=ears()&&W.speechSynthesis?'':'none';$('lt').style.display=ears()&&l.length>1?'':'none';
  put($('ly'),l.map(function(x){var n=x;try{n=new Intl.DisplayNames([x],{type:'language'}).of(x.slice(0,2))}catch(e){}return option(x,n.charAt(0).toUpperCase()+n.slice(1))}).join(''),t);
- put($('lv'),option('',a.length?"The browser's usual voice":'The browser offers no choice')+a.map(function(v){return option(v.voiceURI,v.name+(v.localService===false?', uses the internet':''))}).join(''),r?r.voiceURI:'');$('lv').disabled=!a.length}
+ put($('lv'),option('',a.length||theirs.length||reads?"The browser's usual voice":'The browser offers no choice')+a.map(function(v){return option(v.voiceURI,v.name+(v.localService===false?', uses the internet':''))}).join('')
+  +(theirs.length||reads?'<optgroup label="ElevenLabs">'+(theirs.length?theirs:[reads]).map(function(v){return option('eleven:'+v[0],v[1])}).join('')+'</optgroup>':''),reads?'eleven:'+reads[0]:r?r.voiceURI:'');$('lv').disabled=!a.length&&!theirs.length&&!reads;
+ $('le').style.display=ears()?'':'none';$('lf').hidden=keyed;$('lj').textContent=keyed?'Remove the key':'Add'}
+// the voices of ElevenLabs: the program has the key and asks for the sound; one voice reads in every language
+var theirs=[],keyed=false,player=null,grudge='';
+function ring(m,f){
+ var x=new XMLHttpRequest();x.open('POST','voice');x.responseType='arraybuffer';x.timeout=20000;
+ x.onload=function(){var r;if(/^audio/.test(x.getResponseHeader('Content-Type')))r={ok:true,sound:x.response};else try{r=JSON.parse(new TextDecoder().decode(x.response))}catch(e){r={ok:false,why:'Texadillo did not understand'}}f(r)};
+ x.onerror=x.ontimeout=function(){f({ok:false,why:'ElevenLabs does not answer'})};x.send(JSON.stringify(m))}
+function rung(r){if(r.list){theirs=r.list;keyed=r.key;reads=r.reader}mouths();if(!r.ok)say(r.why)}
+function key1(){
+ var k=$('lf').value.trim();if(keyed){say('Remove the key from this device?',[['Remove',function(){ring({key:''},rung)}]]);return}if(!k){$('lf').focus();return}
+ $('lj').disabled=true;ring({key:k},function(r){$('lj').disabled=false;rung(r);if(r.ok){$('lf').value='';if(reads)sample()}})}
+function pick1(){
+ var v=$('lv').value,l=theirs.filter(function(x){return'eleven:'+x[0]===v})[0];
+ if(l||reads)ring({reader:l?l[0]:''},rung);reads=l||null;if(!l)keep('inkRead.'+stem(tongue()),v);sample()}
 function sample(){var l=tongue();speak({en:'This is how I will read to you.',pl:'Tak będę ci czytać.',de:'So werde ich dir vorlesen.',fr:'Voici comment je te ferai la lecture.',es:'Así te voy a leer.',it:'Ecco come leggerò per te.'}[stem(l)]||'1, 2, 3.',l,true)}
 function speak(s,lang,anyway){ // sentence by sentence: browsers lose their voice in long ones
- var y=W.speechSynthesis,parts=(s||'').match(/[^.!?…]+[.!?…]*["')\]]*\s*/g)||[],i=0,t,v=reader(lang||tongue());
- hush();t=turn;if(!(chat||anyway)||!y||!W.SpeechSynthesisUtterance||!parts.length){listen();return}
- deaf();speaking=true;signs();next();
+ var y=W.SpeechSynthesisUtterance&&W.speechSynthesis,parts=(s||'').match(/[^.!?…]+[.!?…]*["')\]]*\s*/g)||[],i=0,t,v=reader(lang||tongue()),l=[],who=reads;
+ hush();t=turn;if(!(chat||anyway)||!y&&!who||!parts.length){listen();return}
+ deaf();speaking=true;signs();if(!who){next();return}
+ // ElevenLabs: some sentences at a time, the first ones soon; the next ones are asked for while these are heard, and no more than that is paid for
+ each(parts,function(p,k){var g=l[l.length-1];if(!g||g.text.length+p.length>(l.length>1?600:200))l.push(g={text:'',from:k});g.text+=p});play(0);
+ function fetch1(n){var g=l[n];if(!g||g.sent)return;g.sent=true;ring({text:g.text,voice:who[0],lang:stem(lang||tongue())},function(r){g.got=r;if(g.due)play(n)})}
+ function play(n){
+  var g=l[n],u,p,once=false;if(t!==turn)return;if(!g){speaking=false;listen();signs();return}
+  g.due=true;fetch1(n);if(!g.got)return;if(!g.got.ok){instead(n,g.got.why);return}
+  function on(fine){if(once)return;once=true;W.URL.revokeObjectURL(u);if(t!==turn)return;W.clearTimeout(watch);if(fine){grudge='';play(n+1)}else instead(n,'The sound could not be played')}
+  fetch1(n+1);u=W.URL.createObjectURL(new W.Blob([g.got.sound],{type:'audio/mpeg'}));player=player||new W.Audio();
+  player.onended=function(){on(true)};player.onerror=function(){on(false)};watch=W.setTimeout(function(){on(false)},8000);
+  player.onloadedmetadata=function(){if(t!==turn||once)return;W.clearTimeout(watch);watch=W.setTimeout(function(){on(true)},(player.duration||60)*1000+5000)};
+  player.src=u;p=player.play();if(p&&p['catch'])p['catch'](function(){on(false)})}
+ function instead(n,why){ // the browser's own voice reads on from there; the reason is told once
+  if(why!==grudge){grudge=why;say(why+(y?'. The browser reads meanwhile.':'.'))}
+  if(y){i=l[n].from;next()}else{speaking=false;listen();signs()}}
  function next(){
   if(t!==turn)return;W.clearTimeout(watch);
   if(i>=parts.length){speaking=false;listen();signs();return}
@@ -3075,7 +3107,7 @@ W.addEventListener('scroll',function(){scrolled();W.clearTimeout(resting);restin
 tap('sv',function(){save()});tap('t',function(){if(talk)end(false);else begin()});tap('pill',function(){begin()});tap('kw',wider);
 tap('go',function(){if(talk&&talk.open&&!$('q').value.trim())halt();else ask()});tap('ok',function(){end(true)});tap('no',function(){end(false)});tap('m',function(){if(speaking){hush();listen();signs();return}if(!chat&&muted)mute(false);voice(!chat);keep('inkVoice',chat?'1':'')});tap('u',function(){mute(!muted)}); // a tap while it speaks: your turn
 tap('y',function(){var l=tongues();keep('inkTongue',l[(l.indexOf(tongue())+1)%l.length]);voice(true)});
-$('ly').addEventListener('change',function(){keep('inkTongue',$('ly').value);mouths();signs()});$('lv').addEventListener('change',function(){keep('inkRead.'+stem(tongue()),$('lv').value);sample()});
+$('ly').addEventListener('change',function(){keep('inkTongue',$('ly').value);mouths();signs()});$('lv').addEventListener('change',pick1);tap('lj',key1);$('lf').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();key1()}});
 if(W.speechSynthesis)W.speechSynthesis.onvoiceschanged=mouths; // browsers find their voices a moment after the page has opened
 ['la','a'].forEach(function(i){$(i).addEventListener('change',function(){choose({talk:$(i).value})})});$('lq').addEventListener('change',function(){choose({answers:$('lq').value})});
 tap('lz',function(){send({'do':'fresh'},function(r){sizing(false);say(r.ok?'The next Talk starts from nothing':r.why)})});
@@ -3333,6 +3365,63 @@ class Agent:
             self.p.wait(5)
         except (OSError, subprocess.SubprocessError):
             pass
+
+
+# ---------------------------------------------------------------- a voice from ElevenLabs, with the author's own key
+
+ELEVEN, READER = "https://api.elevenlabs.io", "eleven_v4_turbo"  # the model that they recommend for conversations; it speaks Polish too
+
+
+def eleven_key(new=None):
+    """The key, which only the author can read, and which the page is never told. new: keep this one; empty: forget it."""
+    if new:
+        os.makedirs(os.path.dirname(ELEVENKEY), exist_ok=True)
+        with open(os.open(ELEVENKEY + "~", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            os.fchmod(f.fileno(), 0o600)  # also if the file was there
+            f.write(new + "\n")
+        os.replace(ELEVENKEY + "~", ELEVENKEY)
+    elif new == "" and os.path.lexists(ELEVENKEY):
+        os.unlink(ELEVENKEY)
+    try:
+        with open(ELEVENKEY, encoding="ascii") as f:
+            return f.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def eleven(path, key, body=None):
+    """What ElevenLabs answers, or Trouble with the reason in its own words."""
+    import http.client, urllib.error, urllib.request
+    r = urllib.request.Request(ELEVEN + path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json", "User-Agent": "texadillo"})
+    r.add_unredirected_header("xi-api-key", key)  # it goes to them, and nowhere they may point to
+    try:
+        with urllib.request.urlopen(r, timeout=15) as f:
+            return f.read()
+    except urllib.error.HTTPError as e:
+        try:
+            d = json.loads(e.read(1 << 16))["detail"]
+            why = str(d["message"] if isinstance(d, dict) else d[0]["msg"] if isinstance(d, list) else d)
+        except (OSError, ValueError, KeyError, IndexError, TypeError):
+            why = f"error {e.code}"
+        raise Trouble("ElevenLabs: " + why[:300].rstrip(". "))
+    except (OSError, ValueError, http.client.HTTPException):
+        raise Trouble("ElevenLabs cannot be reached")
+
+
+def eleven_voices(key):
+    """[(id, name, ready for every account), ...]"""
+    import urllib.parse
+    got, more = [], ""
+    for _ in range(5):
+        try:
+            d = json.loads(eleven("/v2/voices?page_size=100&include_total_count=false" + more, key))
+            got += [(v["voice_id"], str(v.get("name") or v["voice_id"]), v.get("category") == "premade") for v in d["voices"] if not v.get("is_legacy")]
+        except (ValueError, KeyError, TypeError):
+            raise Trouble("ElevenLabs did not say which voices there are")
+        if not d.get("has_more") or not d.get("next_page_token"):
+            break
+        more = "&next_page_token=" + urllib.parse.quote(d["next_page_token"], safe="")
+    return sorted(set(got), key=lambda v: v[1].lower())
 
 
 # ---------------------------------------------------------------- git: the versions of a document
@@ -3722,6 +3811,8 @@ class Page:
         self.agent, self.leaving, self.talk = None, None, {}
         self.read, self.reviews, self.went, self.git = {}, {}, "", None
         self.asked, self.ready, self.prints, self.drawing = None, None, {}, threading.Semaphore(2)
+        self.voices, v = None, noted("voice.json")
+        self.reader = [str(v["id"]), str(v.get("name"))] if v.get("id") and eleven_key() else None
         token, page = os.urandom(12).hex(), self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -3749,9 +3840,11 @@ class Page:
 
             def do_POST(self):
                 n = int(self.headers.get("Content-Length") or 0)
-                if self.inside() != "do" or not 0 < n < 1 << 23:
+                if self.inside() not in ("do", "voice") or not 0 < n < 1 << 23:
                     self.close_connection = True
                     return page.reply(self, None, b"")
+                if self.inside() == "voice":  # by itself: it waits for the network, and the writing goes on
+                    return page.reply(self, *page.aloud(json.loads(self.rfile.read(n))))
                 page.reply(self, "application/json", json.dumps(page.do(json.loads(self.rfile.read(n)))).encode())
         try:
             self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 8417), Handler)
@@ -3875,7 +3968,7 @@ class Page:
             order, rows, fresh = ["empty"], [[n, n, False]], {"empty": ["<p class=n>\u200b</p>", "p", st["lines"][n]]}
         return {"order": order, "rows": rows, "html": fresh, "title": st["title"], "at": f"{st['path']}:{st['row']}:{st['col']}", "words": st["words"],
                 "dirty": st["dirty"], "pdf": st["pdf"], "live": "".join(live) if r and r["kind"] == "m" else None, "look": self.look(), "choice": [*whom(self.cfg), "careful" if self.cfg.careful else "quick"],
-                "path": st["path"], "all": extent(st["items"]), "went": st["went"], "made": self.ready, "talks": self.cfg.talk, "tikz": bool(self.press and self.press.tikz)}
+                "path": st["path"], "all": extent(st["items"]), "went": st["went"], "made": self.ready, "talks": self.cfg.talk, "reader": self.reader, "tikz": bool(self.press and self.press.tikz)}
 
     def look(self):
         """Fonts, colours and headings, as style. What was seen last time serves until LaTeX has answered."""
@@ -4195,6 +4288,37 @@ class Page:
             except ValueError:  # it has just begun
                 done.wait()
         return box[0]
+
+    def aloud(self, m):
+        """ElevenLabs, for the page: the sound of some words; or the key or the voice to use from now on, and which voices there are."""
+        key = eleven_key()
+        try:
+            if "text" in m:
+                voice, lang = str(m.get("voice")), str(m.get("lang"))
+                if not key or not re.fullmatch(r"\w{6,64}", voice, re.A):
+                    raise Trouble("No voice of ElevenLabs is chosen")
+                said = {"text": str(m["text"])[:2000], "model_id": READER}
+                return "audio/mpeg", eleven(f"/v1/text-to-speech/{voice}?output_format=mp3_44100_64", key, dict(said, language_code=lang) if re.fullmatch("[a-z]{2}", lang) else said)
+            if "key" in m:
+                new = str(m["key"]).strip()
+                if new and not re.fullmatch(r"[\w-]{16,200}", new, re.A):
+                    raise Trouble("This does not look like a key of ElevenLabs")
+                voices = eleven_voices(new) if new else None  # one that does not work is not kept
+                key, self.voices, self.reader = eleven_key(new), voices, None
+                best = next((v for v in voices or [] if v[2]), None)
+                m = {"reader": best[0] if best else ""}
+            elif key and self.voices is None and m.get("reader") != "":  # back to the browser's own voice, also without a network
+                self.voices = eleven_voices(key)
+            if "reader" in m:
+                self.reader = next(([v[0], v[1]] for v in self.voices or [] if v[0] == m["reader"]), None)
+                note("voice.json", {"id": self.reader[0], "name": self.reader[1]} if self.reader else {})
+                self.changed()
+            r = {"ok": True}
+        except Trouble as e:
+            r = {"ok": False, "why": str(e)}
+        except OSError as e:
+            r = {"ok": False, "why": f"The key was not kept: {e.strerror}"}
+        return "application/json", json.dumps(dict(r, key=bool(eleven_key()), list=[v[:2] for v in self.voices or []], reader=self.reader)).encode()
 
     def versions(self, m):
         """Git, for the page. What is slow is done here; the text itself, and the files under it, are the editor's."""

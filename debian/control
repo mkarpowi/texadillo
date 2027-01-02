@@ -21,7 +21,8 @@ Depends: latexmk,
          texlive-latex-extra,
          texlive-latex-recommended,
          ${misc:Depends}
-Recommends: texlive-fonts-recommended,
+Recommends: ca-certificates,
+            texlive-fonts-recommended,
             xdg-utils
 Suggests: git, texlive-science, texlive-xetex
 Description: quiet LaTeX editor for the terminal, with a page to write on
